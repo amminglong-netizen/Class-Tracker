@@ -43,6 +43,8 @@ function nowTs(): string {
 export interface KeyValueStore {
   get(): string | null;
   set(value: string): void;
+  /** Called when the data was changed elsewhere (another device). */
+  subscribe?(onChange: () => void): () => void;
 }
 
 export const browserStore: KeyValueStore = {
@@ -263,6 +265,12 @@ export class LocalRepository implements Repository {
   }
 
   subscribe(onChange: () => void) {
+    if (this.store.subscribe) {
+      return this.store.subscribe(() => {
+        this.reload();
+        onChange();
+      });
+    }
     const handler = (e: StorageEvent) => {
       if (e.key === KEY) {
         this.reload();

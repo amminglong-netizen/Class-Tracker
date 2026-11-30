@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useConfirm } from '@/components/ui/confirm';
 import { NativeSelect } from '@/components/ui/input';
 import { supabase } from '@/data/client';
-import { exportBackup, repoMode, useAppData, useRestoreBackup, useSaveSettings } from '@/data/hooks';
+import { exportBackup, getStorageKind, useAppData, useRestoreBackup, useSaveSettings } from '@/data/hooks';
 import { validateBackup } from '@/data/repository';
 import { downloadFile, lessonsCSV, studentsCSV } from '@/lib/csv';
 import { todayISO } from '@/lib/dates';
@@ -30,7 +30,7 @@ export function SettingsPage() {
     setBusy(true);
     try {
       const b = await exportBackup();
-      downloadFile(`lesson-tracker-backup-${stamp}.json`, JSON.stringify(b, null, 2), 'application/json');
+      await downloadFile(`lesson-tracker-backup-${stamp}.json`, JSON.stringify(b, null, 2), 'application/json');
       toast.success(`Đã tải bản sao lưu (${b.students.length} học viên, ${b.lessons.length} buổi học)`);
     } catch (e) {
       toast.error(errorMessage(e));
@@ -58,10 +58,11 @@ export function SettingsPage() {
     }
   };
 
-  const exportLessons = () => downloadFile(`lessons-all-${stamp}.csv`, lessonsCSV(sortByDate(data.lessons), data.studentById));
+  const exportLessons = () =>
+    downloadFile(`lessons-all-${stamp}.csv`, lessonsCSV(sortByDate(data.lessons), data.studentById)).catch((e) => toast.error(errorMessage(e)));
   const exportStudents = () => {
     const prog = new Map(data.students.map((st) => [st.id, studentProgress(st, data.lessonsByStudent.get(st.id) ?? [], s)]));
-    downloadFile(`students-${stamp}.csv`, studentsCSV(data.students, prog));
+    downloadFile(`students-${stamp}.csv`, studentsCSV(data.students, prog)).catch((e) => toast.error(errorMessage(e)));
   };
 
   return (
@@ -72,9 +73,11 @@ export function SettingsPage() {
           <CardHeader>
             <CardTitle>Tài khoản & đồng bộ</CardTitle>
             <CardDescription>
-              {repoMode === 'supabase'
+              {getStorageKind() === 'supabase'
                 ? 'Dữ liệu lưu trên cloud (Supabase) và tự đồng bộ giữa các thiết bị.'
-                : 'Chế độ demo: dữ liệu chỉ lưu trong trình duyệt này. Cấu hình Supabase để dùng cloud & đăng nhập.'}
+                : getStorageKind() === 'claude'
+                  ? 'Dữ liệu lưu trong tài khoản Claude của bạn, tự đồng bộ giữa điện thoại và máy tính. Không cần cài đặt gì thêm.'
+                  : 'Dữ liệu chỉ lưu trong trình duyệt này. Nhớ tải bản sao lưu định kỳ.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -89,7 +92,7 @@ export function SettingsPage() {
               </>
             ) : (
               <div className="flex items-center gap-2 text-sm text-slate-600">
-                <Database className="size-4" /> Lưu cục bộ (localStorage)
+                <Database className="size-4" /> {getStorageKind() === 'claude' ? 'Lưu trên cloud của Claude' : 'Lưu cục bộ (trình duyệt này)'}
               </div>
             )}
           </CardContent>

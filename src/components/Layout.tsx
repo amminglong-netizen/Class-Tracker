@@ -1,7 +1,10 @@
 import icon from '@/assets/icon.svg';
 import { CalendarDays, History, LayoutDashboard, Settings, Users } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { repoMode, useLiveSync } from '@/data/hooks';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { artifactStore } from '@/data/client';
+import { getStorageKind, useLiveSync } from '@/data/hooks';
 import { cn } from '@/lib/utils';
 
 const NAV = [
@@ -38,11 +41,11 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        {repoMode === 'local' && <DemoNote className="mt-auto" />}
+        <div className="mt-auto">{getStorageKind() === 'local' ? <DemoNote /> : <SyncBadge />}</div>
       </aside>
 
       <div className="min-w-0 flex-1">
-        {repoMode === 'local' && <DemoNote className="m-3 md:hidden" />}
+        {getStorageKind() === 'local' && <DemoNote className="m-3 md:hidden" />}
         <main className="mx-auto max-w-6xl px-3 pb-28 pt-safe md:px-8 md:pb-10">
           <Outlet />
         </main>
@@ -74,7 +77,27 @@ export function Layout() {
 function DemoNote({ className }: { className?: string }) {
   return (
     <div className={cn('rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800', className)}>
-      Chế độ demo: dữ liệu chỉ lưu trên thiết bị này. Kết nối Supabase để đồng bộ cloud.
+      Dữ liệu chỉ lưu trên trình duyệt này. Mở app qua link Claude để lưu cloud và đồng bộ các thiết bị.
+    </div>
+  );
+}
+
+/** Cloud save status (Claude artifact storage). Errors also pop up as a toast. */
+function SyncBadge() {
+  const [state, setState] = useState<'saved' | 'saving' | 'error'>('saved');
+  useEffect(
+    () =>
+      artifactStore?.onStatus((s, msg) => {
+        setState(s);
+        if (s === 'error' && msg) toast.error(msg);
+      }),
+    [],
+  );
+  if (getStorageKind() !== 'claude') return null;
+  return (
+    <div className="flex items-center gap-2 px-2 text-xs text-slate-500">
+      <span className={cn('size-2 rounded-full', state === 'saved' ? 'bg-emerald-500' : state === 'saving' ? 'bg-amber-400' : 'bg-red-500')} />
+      {state === 'saved' ? 'Đã lưu lên cloud' : state === 'saving' ? 'Đang lưu…' : 'Chưa lưu được'}
     </div>
   );
 }

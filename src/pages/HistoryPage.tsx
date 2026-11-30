@@ -76,7 +76,7 @@ export function HistoryPage() {
             <Button
               variant="outline"
               className="ml-auto"
-              onClick={() => downloadFile(`lessons-${monthKey(month)}.csv`, lessonsCSV(rows, data.studentById))}
+              onClick={() => void downloadFile(`lessons-${monthKey(month)}.csv`, lessonsCSV(rows, data.studentById)).catch(() => undefined)}
               disabled={!rows.length}
             >
               <Download /> CSV

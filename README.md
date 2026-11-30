@@ -6,6 +6,12 @@
 
 ---
 
+## 0. Cách đơn giản nhất: dùng như một app Claude (không cần Supabase)
+
+`npm run build:demo` tạo một file `dist-demo/index.html`. Khi file này được đăng thành artifact trên Claude (có khai báo `db`, `user`, `downloads`), dữ liệu tự lưu vào tài khoản Claude của người dùng (thư mục riêng `data/users/<id>/`) và đồng bộ giữa điện thoại và máy tính. Không cần server, không cần đăng nhập thêm. Xem `src/data/artifactStore.ts`.
+
+Thứ tự lưu trữ app tự chọn: Supabase (nếu có biến môi trường) → cloud của Claude (nếu mở trong Claude) → trình duyệt (localStorage).
+
 ## 1. Chạy thử nhanh (không cần Supabase)
 
 ```bash
@@ -51,7 +57,7 @@ Khi chưa cấu hình Supabase, ứng dụng chạy ở **chế độ demo**: d�
 ## 4. Kiểm thử
 
 ```bash
-npm test            # 51 test: logic lịch + chạy migration SQL thật trên PostgreSQL (PGlite)
+npm test            # 57 test: logic lịch + chạy migration SQL thật trên PostgreSQL (PGlite)
 npm run typecheck
 ```
 

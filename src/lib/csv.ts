@@ -1,3 +1,4 @@
+import { saveViaArtifact } from '@/data/artifactStore';
 import { formatDate } from './dates';
 import { displayStatus, isRescheduled } from './lessons';
 import type { Lesson, Student } from './types';
@@ -32,7 +33,9 @@ export function studentsCSV(students: Student[], progress: Map<string, { complet
   );
 }
 
-export function downloadFile(filename: string, content: string, mime = 'text/csv;charset=utf-8') {
+/** Save a file: via the Claude artifact downloads capability when running there, else a normal download. */
+export async function downloadFile(filename: string, content: string, mime = 'text/csv;charset=utf-8'): Promise<void> {
+  if (await saveViaArtifact(filename, content)) return;
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

@@ -5,7 +5,7 @@ import { todayISO, type ISODate, type MonthRef } from '@/lib/dates';
 import type { Backup, Lesson, LessonPatch, Settings, Student, StudentInput } from '@/lib/types';
 import { DEFAULT_SETTINGS } from '@/lib/types';
 import { errorMessage } from '@/lib/utils';
-import { repository as repo } from './client';
+import { repository as repo, storageKind } from './client';
 import { StaleDataError } from './repository';
 import { ensureLessons, generationWindow, updateLesson } from './service';
 
@@ -111,7 +111,7 @@ export function useRestoreBackup() {
 }
 
 export const exportBackup = () => repo.exportBackup();
-export const repoMode = repo.mode;
+export const getStorageKind = () => storageKind;
 
 /** Lessons indexed by student, plus a student lookup. */
 export function useIndexes(students: Student[] | undefined, lessons: Lesson[] | undefined) {
