@@ -12,6 +12,10 @@
 
 Thứ tự lưu trữ app tự chọn: Supabase (nếu có biến môi trường) → cloud của Claude (nếu mở trong Claude) → trình duyệt (localStorage).
 
+### GitHub Pages
+
+Thư mục `docs/` chứa sẵn bản build. Vào repo → **Settings → Pages → Branch: `main`, folder: `/docs`** → Save. Khi sửa code, chạy `npm run build:pages` rồi commit lại `docs/`. Trên GitHub Pages dữ liệu lưu trong trình duyệt của từng người dùng.
+
 ## 1. Chạy thử nhanh (không cần Supabase)
 
 ```bash

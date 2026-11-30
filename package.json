@@ -8,7 +8,8 @@
     "build:demo": "vite build --mode demo",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "build:pages": "node scripts/build-pages.mjs"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.2.1",
