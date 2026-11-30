@@ -133,6 +133,19 @@ export function StudentFormDialog({
                   onChange={(e) => set('total_paid_lessons', Math.max(0, Number(e.target.value) || 0))}
                 />
               </Field>
+              <Field label="Số buổi / tháng học" htmlFor="per-cycle" hint="Đủ số buổi này = hoàn thành 1 tháng">
+                <Input
+                  id="per-cycle"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={100}
+                  value={form.lessons_per_cycle}
+                  onChange={(e) => set('lessons_per_cycle', Math.min(100, Math.max(1, Number(e.target.value) || 1)))}
+                />
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
               <Field label="Student Status" htmlFor="status">
                 <NativeSelect id="status" value={form.status} onChange={(e) => set('status', e.target.value as StudentStatus)}>
                   <option value="active">Active</option>
@@ -168,7 +181,7 @@ function blank(s: Student | undefined, today: string): StudentInput {
   if (s)
     return {
       id: s.id, name: s.name, phone: s.phone, course: s.course, start_date: s.start_date, end_date: s.end_date,
-      total_paid_lessons: s.total_paid_lessons, notes: s.notes, status: s.status,
+      total_paid_lessons: s.total_paid_lessons, lessons_per_cycle: s.lessons_per_cycle || 8, notes: s.notes, status: s.status,
     };
-  return { name: '', phone: null, course: null, start_date: today, end_date: null, total_paid_lessons: 0, notes: null, status: 'active' };
+  return { name: '', phone: null, course: null, start_date: today, end_date: null, total_paid_lessons: 0, lessons_per_cycle: 8, notes: null, status: 'active' };
 }

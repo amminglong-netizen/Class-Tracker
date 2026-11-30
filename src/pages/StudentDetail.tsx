@@ -11,8 +11,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm';
 import { useAppData, useDeleteStudent } from '@/data/hooks';
 import { formatDate, formatMonth, monthOf, monthRange, todayISO, WEEKDAY_LABELS_VI, type ISODate, type MonthRef } from '@/lib/dates';
-import { isRescheduled, lessonsInRange, sortByDate, studentProgress, summarize } from '@/lib/lessons';
+import { isRescheduled, lessonsInRange, sortByDate, studentProgress } from '@/lib/lessons';
 import { currentWeekdays } from '@/lib/schedule';
+import { cycleEnd, cycleInfo } from '@/lib/cycles';
 import { cn, errorMessage } from '@/lib/utils';
 
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -47,7 +48,9 @@ export function StudentDetail() {
   const p = studentProgress(student, lessons, data.settings);
   const { from, to } = monthRange(month);
   const monthLessons = sortByDate(lessonsInRange(lessons, from, to));
-  const ms = summarize(monthLessons);
+  const ci = cycleInfo(student, lessons, versions, data.settings);
+  const cur = ci.current;
+  const curEnd = cur ? cycleEnd(cur, ci) : null;
   const makeups = sortByDate(lessons.filter(isRescheduled)).reverse();
   const weekdays = currentWeekdays(versions, today);
   const ctx = { lessons: data.lessons, studentById: data.studentById, versions: data.versions, today };
@@ -93,14 +96,19 @@ export function StudentDetail() {
       </div>
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
-        <Stat label="Đã hoàn thành" value={p.completed} cls="text-emerald-600" />
+        <Stat
+          label={cur ? `Tháng học ${cur.cycle}` : 'Tháng học 1'}
+          value={`${cur?.done ?? 0}/${ci.perCycle}`}
+          cls="text-sky-700"
+          sub={cur ? `${formatDate(cur.from).slice(0, 5)} – ${curEnd?.date ? formatDate(curEnd.date).slice(0, 5) : '?'}${curEnd?.projected ? ' (dự kiến)' : ''}` : 'chưa có buổi'}
+        />
+        <Stat label="Tổng buổi đã dạy" value={p.completed} cls="text-emerald-600" />
         <Stat
           label="Còn lại (đã đóng phí)"
           value={p.remaining}
           cls={p.remaining < 0 ? 'text-red-600' : 'text-slate-900'}
           sub={p.remaining < 0 ? `vượt ${-p.remaining} buổi` : `trên ${p.paid} buổi`}
         />
-        <Stat label="Sắp tới / chờ xác nhận" value={p.upcoming} cls="text-slate-500" />
         <Stat label="Buổi học bù" value={p.makeups} cls="text-orange-500" />
       </div>
 
@@ -119,18 +127,24 @@ export function StudentDetail() {
               today={today}
               weekStartsOn={data.settings.week_starts_on}
               onDayClick={setDay}
+              badge={(l) => {
+                const pos = ci.positions.get(l.id);
+                return pos ? String(pos.index) : undefined;
+              }}
             />
             <StatusLegend className="mt-3" />
-            <div className="mt-3 text-sm text-slate-600">
-              Tháng này: <b>{ms.total}</b> buổi · <span className="text-emerald-600">{ms.done} Done</span> · {ms.pending} chờ ·{' '}
-              <span className="text-orange-600">{ms.makeupTotal} học bù</span> · <span className="text-red-500">{ms.cancelled + ms.absent} hủy/vắng</span>
-            </div>
+            <p className="mt-2 text-xs text-slate-500">Số ở góc ô = buổi thứ mấy trong tháng học ({ci.perCycle} buổi = 1 tháng).</p>
             <ul className="mt-3 divide-y border-t">
               {monthLessons.map((l) => (
                 <li key={l.id}>
                   <button className="flex w-full items-center justify-between gap-2 py-2 text-left text-sm" onClick={() => setOpenLesson(l.id)}>
                     <span>
                       {formatDate(l.actual_date)}
+                      {ci.positions.get(l.id) && (
+                        <span className="ml-2 text-xs text-sky-700">
+                          Buổi {ci.positions.get(l.id)!.index}/{ci.perCycle} · TH{ci.positions.get(l.id)!.cycle}
+                        </span>
+                      )}
                       {isRescheduled(l) && <span className="ml-2 text-xs text-orange-600">(bù cho {formatDate(l.original_date)})</span>}
                       {l.note && <span className="block max-w-[14rem] truncate text-xs text-slate-500">{l.note}</span>}
                     </span>
@@ -146,6 +160,47 @@ export function StudentDetail() {
         <div className="space-y-4">
           <Card>
             <CardHeader>
+              <CardTitle>Tháng học ({ci.perCycle} buổi / tháng)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {ci.cycles.length === 0 ? (
+                <p className="text-sm text-slate-500">Chưa có buổi học.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {[...ci.cycles].reverse().map((c) => {
+                    const end = cycleEnd(c, ci);
+                    const isCur = c === cur && !c.complete;
+                    return (
+                      <li key={c.cycle} className={cn('rounded-lg border p-2.5 text-sm', isCur && 'border-sky-300 bg-sky-50/60')}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold">Tháng học {c.cycle}</span>
+                          {c.complete ? (
+                            <span className="text-xs font-semibold text-emerald-600">✓ Hoàn thành</span>
+                          ) : (
+                            <span className="text-xs tabular-nums text-slate-600">
+                              {c.done}/{ci.perCycle} buổi
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {formatDate(c.from)} – {end.date ? formatDate(end.date) : '?'}
+                          {end.projected && end.date ? ' (dự kiến)' : ''}
+                        </div>
+                        {!c.complete && (
+                          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                            <div className="h-full rounded-full bg-sky-500" style={{ width: `${Math.round((c.done / ci.perCycle) * 100)}%` }} />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
               <CardTitle>Thông tin</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
@@ -157,6 +212,7 @@ export function StudentDetail() {
               <Row k="Start Date" v={formatDate(student.start_date)} />
               <Row k="End Date" v={student.end_date ? formatDate(student.end_date) : '—'} />
               <Row k="Total Paid Lessons" v={String(student.total_paid_lessons)} />
+              <Row k="Số buổi / tháng học" v={String(ci.perCycle)} />
               <div>
                 <div className="mb-1 text-slate-500">Weekly Schedule</div>
                 <div className="flex flex-wrap gap-1">
@@ -222,7 +278,7 @@ export function StudentDetail() {
   );
 }
 
-function Stat({ label, value, cls, sub }: { label: string; value: number; cls?: string; sub?: string }) {
+function Stat({ label, value, cls, sub }: { label: string; value: number | string; cls?: string; sub?: string }) {
   return (
     <Card className="p-3 md:p-4">
       <div className="text-xs font-medium text-slate-500">{label}</div>

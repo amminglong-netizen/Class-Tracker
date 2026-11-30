@@ -7,7 +7,7 @@ import type { StudentInput } from '../src/lib/types';
 
 const trangInput: StudentInput = {
   name: 'Trang', phone: '0901234567', course: 'IELTS 6.5', start_date: '2026-11-01', end_date: null,
-  total_paid_lessons: 16, notes: null, status: 'active',
+  total_paid_lessons: 16, lessons_per_cycle: 8, notes: null, status: 'active',
 };
 
 describe('LocalRepository + service (same rules as the database)', () => {

@@ -14,6 +14,8 @@ export interface Student {
   start_date: ISODate;
   end_date: ISODate | null;
   total_paid_lessons: number;
+  /** Lessons that make up one "tháng học" (tuition month). Default 8. */
+  lessons_per_cycle: number;
   notes: string | null;
   status: StudentStatus;
   created_at: string;
@@ -82,6 +84,7 @@ export interface StudentInput {
   start_date: ISODate;
   end_date: ISODate | null;
   total_paid_lessons: number;
+  lessons_per_cycle: number;
   notes: string | null;
   status: StudentStatus;
 }

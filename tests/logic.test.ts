@@ -34,6 +34,7 @@ import {
   studentProgress,
   summarize,
 } from '../src/lib/lessons';
+import { assignCycles, currentCycle, perCycleOf } from '../src/lib/cycles';
 import type { Lesson, ScheduleVersion, Student } from '../src/lib/types';
 
 const MON = 1, TUE = 2, WED = 3, THU = 4, FRI = 5, SAT = 6, SUN = 0;
@@ -41,7 +42,7 @@ const MON = 1, TUE = 2, WED = 3, THU = 4, FRI = 5, SAT = 6, SUN = 0;
 function student(over: Partial<Student> = {}): Student {
   return {
     id: 's1', name: 'Trang', phone: null, course: 'IELTS', start_date: '2026-11-01', end_date: null,
-    total_paid_lessons: 20, notes: null, status: 'active', created_at: '', updated_at: '', ...over,
+    total_paid_lessons: 20, lessons_per_cycle: 8, notes: null, status: 'active', created_at: '', updated_at: '', ...over,
   };
 }
 function version(weekdays: number[], effective_from: string, id = 'v' + effective_from): ScheduleVersion {
@@ -317,3 +318,48 @@ describe('progress & counting', () => {
 });
 
 void [THU, FRI, SAT, SUN];
+
+describe('tháng học = 8 buổi (counted per student, not per calendar month)', () => {
+  const settings = { absent_counts_as_used: false, week_starts_on: 1 as const };
+  // student starts Monday 30/11/2026, Mon + Wed
+  const s = student({ start_date: '2026-11-30' });
+  const versions = [version([MON, WED], '2026-11-30')];
+  const all = () => regularDates(s, versions, '2026-11-01', '2027-01-31').map((d) => lesson(d));
+
+  it('month 1 = the first 8 lessons from 30/11, across the calendar month boundary', () => {
+    const { positions, cycles } = assignCycles(all(), 8, settings);
+    expect(cycles[0]).toMatchObject({ cycle: 1, from: '2026-11-30', to: '2026-12-23', scheduled: 8 });
+    expect(cycles[1]).toMatchObject({ cycle: 2, from: '2026-12-28' });
+    const ls = all();
+    const pos = assignCycles(ls, 8, settings).positions;
+    expect(pos.get(ls.find((l) => l.original_date === '2026-11-30')!.id)).toEqual({ cycle: 1, index: 1 });
+    expect(pos.get(ls.find((l) => l.original_date === '2026-12-23')!.id)).toEqual({ cycle: 1, index: 8 });
+    expect(pos.get(ls.find((l) => l.original_date === '2026-12-28')!.id)).toEqual({ cycle: 2, index: 1 });
+    void positions;
+  });
+  it('a make-up keeps its slot; a cancelled lesson frees one', () => {
+    const ls = all();
+    const dec7 = ls.find((l) => l.original_date === '2026-12-07')!;
+    Object.assign(dec7, { status: 'makeup', actual_date: '2026-12-10' });
+    expect(assignCycles(ls, 8, settings).cycles[0]).toMatchObject({ scheduled: 8, to: '2026-12-23' });
+    Object.assign(ls.find((l) => l.original_date === '2026-12-02')!, { status: 'cancelled' });
+    expect(assignCycles(ls, 8, settings).cycles[0]).toMatchObject({ scheduled: 8, to: '2026-12-28' });
+  });
+  it('absent uses a slot only when configured', () => {
+    const ls = all();
+    Object.assign(ls[1], { status: 'absent' });
+    expect(assignCycles(ls, 8, settings).cycles[0].to).toBe('2026-12-28');
+    expect(assignCycles(ls, 8, { absent_counts_as_used: true }).cycles[0].to).toBe('2026-12-23');
+  });
+  it('a month is complete when all 8 are done; current = first incomplete', () => {
+    const ls = all();
+    ls.slice(0, 8).forEach((l) => (l.status = 'done'));
+    const { cycles } = assignCycles(ls, 8, settings);
+    expect(cycles[0].complete).toBe(true);
+    expect(currentCycle(cycles)?.cycle).toBe(2);
+  });
+  it('defaults to 8 lessons per month', () => {
+    expect(perCycleOf({})).toBe(8);
+    expect(perCycleOf({ lessons_per_cycle: 12 })).toBe(12);
+  });
+});

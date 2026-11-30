@@ -31,6 +31,7 @@ create table public.students (
   start_date         date not null,
   end_date           date,
   total_paid_lessons integer not null default 0 check (total_paid_lessons between 0 and 10000),
+  lessons_per_cycle  integer not null default 8 check (lessons_per_cycle between 1 and 100), -- buổi / tháng học
   notes              text,
   status             public.student_status not null default 'active',
   created_at         timestamptz not null default now(),
@@ -249,7 +250,7 @@ begin
   end if;
 
   if v_id is null then
-    insert into public.students (name, phone, course, start_date, end_date, total_paid_lessons, notes, status)
+    insert into public.students (name, phone, course, start_date, end_date, total_paid_lessons, lessons_per_cycle, notes, status)
     values (
       btrim(p_student ->> 'name'),
       nullif(btrim(p_student ->> 'phone'), ''),
@@ -257,6 +258,7 @@ begin
       (p_student ->> 'start_date')::date,
       nullif(p_student ->> 'end_date', '')::date,
       coalesce((p_student ->> 'total_paid_lessons')::int, 0),
+      coalesce((p_student ->> 'lessons_per_cycle')::int, 8),
       nullif(p_student ->> 'notes', ''),
       coalesce((p_student ->> 'status')::public.student_status, 'active')
     ) returning * into v_row;
@@ -271,6 +273,7 @@ begin
       start_date         = (p_student ->> 'start_date')::date,
       end_date           = nullif(p_student ->> 'end_date', '')::date,
       total_paid_lessons = coalesce((p_student ->> 'total_paid_lessons')::int, 0),
+      lessons_per_cycle  = coalesce((p_student ->> 'lessons_per_cycle')::int, 8),
       notes              = nullif(p_student ->> 'notes', ''),
       status             = coalesce((p_student ->> 'status')::public.student_status, 'active')
     where id = v_id
@@ -309,12 +312,12 @@ begin
 
   delete from public.students where user_id = v_uid; -- cascades to schedules, lessons, history
 
-  insert into public.students (id, user_id, name, phone, course, start_date, end_date, total_paid_lessons, notes, status, created_at, updated_at)
-  select r.id, v_uid, r.name, r.phone, r.course, r.start_date, r.end_date, r.total_paid_lessons, r.notes, r.status,
+  insert into public.students (id, user_id, name, phone, course, start_date, end_date, total_paid_lessons, lessons_per_cycle, notes, status, created_at, updated_at)
+  select r.id, v_uid, r.name, r.phone, r.course, r.start_date, r.end_date, r.total_paid_lessons, coalesce(r.lessons_per_cycle, 8), r.notes, r.status,
          coalesce(r.created_at, now()), coalesce(r.updated_at, now())
   from jsonb_to_recordset(coalesce(p_backup -> 'students', '[]')) as r(
     id uuid, name text, phone text, course text, start_date date, end_date date,
-    total_paid_lessons int, notes text, status public.student_status, created_at timestamptz, updated_at timestamptz);
+    total_paid_lessons int, lessons_per_cycle int, notes text, status public.student_status, created_at timestamptz, updated_at timestamptz);
   get diagnostics v_students = row_count;
 
   insert into public.schedule_versions (id, user_id, student_id, weekdays, effective_from, created_at)

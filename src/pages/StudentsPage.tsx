@@ -11,8 +11,8 @@ import { useAppData } from '@/data/hooks';
 import { todayISO, WEEKDAY_SHORT_VI } from '@/lib/dates';
 import { studentProgress } from '@/lib/lessons';
 import { currentWeekdays } from '@/lib/schedule';
+import { cycleInfo } from '@/lib/cycles';
 import type { StudentStatus } from '@/lib/types';
-import { cn } from '@/lib/utils';
 import { ErrorBox } from './Dashboard';
 
 /** Accent-insensitive search: "trang" matches "Tráng". */
@@ -68,9 +68,13 @@ export function StudentsPage() {
       ) : (
         <div className="grid gap-2 md:grid-cols-2">
           {list.map((s) => {
-            const p = studentProgress(s, data.lessonsByStudent.get(s.id) ?? [], data.settings);
-            const days = currentWeekdays(data.versions.filter((v) => v.student_id === s.id), today);
-            const pct = p.paid ? Math.min(100, Math.round((p.used / p.paid) * 100)) : 0;
+            const sl = data.lessonsByStudent.get(s.id) ?? [];
+            const sv = data.versions.filter((v) => v.student_id === s.id);
+            const p = studentProgress(s, sl, data.settings);
+            const ci = cycleInfo(s, sl, sv, data.settings);
+            const cur = ci.current;
+            const days = currentWeekdays(sv, today);
+            const pct = cur ? Math.min(100, Math.round((cur.done / ci.perCycle) * 100)) : 0;
             return (
               <Link key={s.id} to={`/students/${s.id}`}>
                 <Card className="flex items-center gap-3 p-3 transition hover:border-slate-300 md:p-4">
@@ -87,11 +91,12 @@ export function StudentsPage() {
                     </div>
                     <div className="mt-1.5 flex items-center gap-2">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                        <div className={cn('h-full rounded-full', p.remaining < 0 ? 'bg-red-500' : 'bg-emerald-500')} style={{ width: `${pct}%` }} />
+                        <div className="h-full rounded-full bg-sky-500" style={{ width: `${pct}%` }} />
                       </div>
                       <span className="shrink-0 text-xs tabular-nums text-slate-500">
-                        {p.completed}/{p.paid} buổi
+                        Tháng học {cur?.cycle ?? 1}: {cur?.done ?? 0}/{ci.perCycle}
                       </span>
+                      {p.paid > 0 && p.remaining <= 0 && <span className="shrink-0 text-xs font-medium text-red-600">hết phí</span>}
                     </div>
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-slate-400" />

@@ -35,9 +35,11 @@ interface Props {
   today: ISODate;
   weekStartsOn: 0 | 1;
   onDayClick: (date: ISODate) => void;
+  /** small label in the corner of a lesson cell, e.g. lesson number in its "tháng học" */
+  badge?: (l: Lesson) => string | undefined;
 }
 
-export function MonthCalendar({ month, lessons, studentById, single, today, weekStartsOn, onDayClick }: Props) {
+export function MonthCalendar({ month, lessons, studentById, single, today, weekStartsOn, onDayClick, badge }: Props) {
   const weeks = monthGrid(month, weekStartsOn);
   const byActual = new Map<string, Lesson[]>();
   const movedAway = new Map<string, Lesson[]>();
@@ -86,6 +88,9 @@ export function MonthCalendar({ month, lessons, studentById, single, today, week
                     <span className="mt-auto truncate text-[9px] leading-tight text-orange-600 md:text-[11px]">→ {formatDate(ghosts[0].actual_date).slice(0, 5)}</span>
                   )}
                   {items.length > 1 && <span className="absolute right-1 top-1 rounded bg-white/80 px-1 text-[9px] font-bold text-slate-800">{items.length}</span>}
+                  {main && badge?.(main) && items.length === 1 && (
+                    <span className="absolute right-1 top-1 text-[9px] font-semibold leading-none opacity-80 md:text-[11px]">{badge(main)}</span>
+                  )}
                 </>
               ) : (
                 <div className="mt-0.5 flex flex-1 flex-col gap-0.5 overflow-hidden">

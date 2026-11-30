@@ -64,7 +64,7 @@ async function settle() {
 }
 
 const trang: StudentInput = {
-  name: 'Trang', phone: null, course: 'IELTS', start_date: '2026-11-01', end_date: null, total_paid_lessons: 20, notes: null, status: 'active',
+  name: 'Trang', phone: null, course: 'IELTS', start_date: '2026-11-01', end_date: null, total_paid_lessons: 20, lessons_per_cycle: 8, notes: null, status: 'active',
 };
 
 async function device(server: FakeServer, legacy = memoryStore()) {

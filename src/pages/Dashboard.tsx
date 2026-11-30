@@ -11,6 +11,7 @@ import { NativeSelect } from '@/components/ui/input';
 import { useAppData, useUpdateLesson } from '@/data/hooks';
 import { formatDate, formatDateLong, monthOf, monthRange, todayISO, type MonthRef } from '@/lib/dates';
 import { isRescheduled, lessonsInRange, markDone, sortByDate, studentProgress, summarize } from '@/lib/lessons';
+import { cycleEnd, cycleInfo } from '@/lib/cycles';
 import type { Lesson, Student } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +27,13 @@ export function Dashboard() {
   const s = summarize(lessonsInRange(scoped, from, to));
   const todays = sortByDate(scoped.filter((l) => l.actual_date === today && l.status !== 'cancelled'));
   const overdue = sortByDate(scoped.filter((l) => l.actual_date < today && (l.status === 'pending' || l.status === 'makeup')));
+  const cycleRows = data.students
+    .filter((st) => st.status === 'active' && (!studentId || st.id === studentId))
+    .map((st) => {
+      const ci = cycleInfo(st, data.lessonsByStudent.get(st.id) ?? [], data.versions.filter((v) => v.student_id === st.id), data.settings);
+      return { st, ci, cur: ci.current, end: ci.current ? cycleEnd(ci.current, ci) : null };
+    })
+    .sort((a, b) => (a.ci.perCycle - (a.cur?.done ?? 0)) - (b.ci.perCycle - (b.cur?.done ?? 0)));
   const lowBalance = data.students
     .filter((st) => st.status === 'active' && (!studentId || st.id === studentId))
     .map((st) => ({ st, p: studentProgress(st, data.lessonsByStudent.get(st.id) ?? [], data.settings) }))
@@ -35,7 +43,7 @@ export function Dashboard() {
   const stats = [
     { label: 'Total Students', value: data.students.length, cls: 'text-slate-900' },
     { label: 'Active Students', value: data.students.filter((x) => x.status === 'active').length, cls: 'text-slate-900' },
-    { label: 'Lessons Scheduled', sub: 'trong tháng', value: s.total, cls: 'text-slate-900' },
+    { label: 'Lessons Scheduled', sub: `lịch tháng ${month.month}/${month.year}`, value: s.total, cls: 'text-slate-900' },
     { label: 'Lessons Completed', value: s.done, cls: 'text-emerald-600' },
     { label: 'Pending Lessons', value: s.pending, cls: 'text-slate-500' },
     { label: 'Make-up Lessons', value: s.makeupTotal, cls: 'text-orange-500', sub: `${s.makeupDone} đã dạy` },
@@ -104,6 +112,35 @@ export function Dashboard() {
           showDate
         />
       </div>
+
+      {cycleRows.length > 0 && (
+        <Card className="mt-4">
+          <CardHeader>
+            <CardTitle>Tháng học của học viên</CardTitle>
+          </CardHeader>
+          <CardContent className="divide-y">
+            {cycleRows.map(({ st, ci, cur, end }) => (
+              <Link key={st.id} to={`/students/${st.id}`} className="flex items-center gap-3 py-2 text-sm">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">{st.name}</div>
+                  <div className="text-xs text-slate-500">
+                    Tháng học {cur?.cycle ?? 1}
+                    {cur && ` · ${formatDate(cur.from).slice(0, 5)} – ${end?.date ? formatDate(end.date).slice(0, 5) : '?'}${end?.projected ? ' (dự kiến)' : ''}`}
+                  </div>
+                </div>
+                <div className="w-24 shrink-0">
+                  <div className="text-right text-xs font-semibold tabular-nums text-sky-700">
+                    {cur?.done ?? 0}/{ci.perCycle} buổi
+                  </div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-sky-500" style={{ width: `${Math.round(((cur?.done ?? 0) / ci.perCycle) * 100)}%` }} />
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {lowBalance.length > 0 && (
         <Card className="mt-4">

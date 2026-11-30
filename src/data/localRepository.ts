@@ -108,7 +108,9 @@ export class LocalRepository implements Repository {
   }
 
   async listStudents() {
-    return [...this.load().students].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    return [...this.load().students]
+      .map((s) => ({ ...s, lessons_per_cycle: s.lessons_per_cycle || 8 }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   }
 
   async saveStudent(input: StudentInput, weekdaysIn: number[], today: ISODate) {
@@ -125,6 +127,7 @@ export class LocalRepository implements Repository {
         start_date: input.start_date,
         end_date: input.end_date || null,
         total_paid_lessons: Math.max(0, Math.floor(Number(input.total_paid_lessons) || 0)),
+        lessons_per_cycle: Math.min(100, Math.max(1, Math.floor(Number(input.lessons_per_cycle) || 8))),
         notes: input.notes?.trim() ? input.notes : null,
         status: input.status,
       };
