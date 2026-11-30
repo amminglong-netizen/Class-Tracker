@@ -70,8 +70,8 @@ export function StudentsPage() {
           {list.map((s) => {
             const sl = data.lessonsByStudent.get(s.id) ?? [];
             const sv = data.versions.filter((v) => v.student_id === s.id);
-            const p = studentProgress(s, sl, data.settings);
-            const ci = cycleInfo(s, sl, sv, data.settings);
+            const p = studentProgress(s, sl);
+            const ci = cycleInfo(s, sl, sv);
             const cur = ci.current;
             const days = currentWeekdays(sv, today);
             const pct = cur ? Math.min(100, Math.round((cur.done / ci.perCycle) * 100)) : 0;

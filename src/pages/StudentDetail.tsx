@@ -45,10 +45,10 @@ export function StudentDetail() {
       </div>
     );
 
-  const p = studentProgress(student, lessons, data.settings);
+  const p = studentProgress(student, lessons);
   const { from, to } = monthRange(month);
   const monthLessons = sortByDate(lessonsInRange(lessons, from, to));
-  const ci = cycleInfo(student, lessons, versions, data.settings);
+  const ci = cycleInfo(student, lessons, versions);
   const cur = ci.current;
   const curEnd = cur ? cycleEnd(cur, ci) : null;
   const makeups = sortByDate(lessons.filter(isRescheduled)).reverse();
@@ -102,7 +102,7 @@ export function StudentDetail() {
           cls="text-sky-700"
           sub={cur ? `${formatDate(cur.from).slice(0, 5)} – ${curEnd?.date ? formatDate(curEnd.date).slice(0, 5) : '?'}${curEnd?.projected ? ' (dự kiến)' : ''}` : 'chưa có buổi'}
         />
-        <Stat label="Tổng buổi đã dạy" value={p.completed} cls="text-emerald-600" />
+        <Stat label="Tổng buổi đã học" value={p.completed} cls="text-emerald-600" sub={p.absent ? `gồm ${p.absent} buổi vắng` : undefined} />
         <Stat
           label="Còn lại (đã đóng phí)"
           value={p.remaining}
@@ -133,7 +133,7 @@ export function StudentDetail() {
               }}
             />
             <StatusLegend className="mt-3" />
-            <p className="mt-2 text-xs text-slate-500">Số ở góc ô = buổi thứ mấy trong tháng học ({ci.perCycle} buổi = 1 tháng).</p>
+            <p className="mt-2 text-xs text-slate-500">Số ở góc ô = buổi thứ mấy trong tháng học ({ci.perCycle} buổi = 1 tháng). Buổi vắng vẫn tính, buổi hủy không tính.</p>
             <ul className="mt-3 divide-y border-t">
               {monthLessons.map((l) => (
                 <li key={l.id}>

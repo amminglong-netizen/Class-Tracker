@@ -204,7 +204,7 @@ describe('make-up lessons (spec scenario: Trang, 07/12 → 10/12)', () => {
     expect(sum.makeupDone).toBe(1);
     expect(sum.pending).toBe(8);
     expect(() => markDone(l)).toThrow(LessonRuleError); // cannot complete twice
-    const p = studentProgress(s, month, { absent_counts_as_used: false, week_starts_on: 1 });
+    const p = studentProgress(s, month);
     expect(p).toMatchObject({ paid: 20, completed: 1, remaining: 19 });
   });
   it('counts a lesson once even if it appears in both months', () => {
@@ -308,11 +308,10 @@ describe('conflict warnings', () => {
 });
 
 describe('progress & counting', () => {
-  it('absent may or may not consume a paid lesson', () => {
+  it('absent counts as learned (uses a paid lesson), cancelled does not', () => {
     const ls = [lesson('2026-12-02', { status: 'done' }), lesson('2026-12-07', { status: 'absent' }), lesson('2026-12-09', { status: 'cancelled' }), lesson('2026-12-14')];
     const s = student({ total_paid_lessons: 8 });
-    expect(studentProgress(s, ls, { absent_counts_as_used: false, week_starts_on: 1 }).remaining).toBe(7);
-    expect(studentProgress(s, ls, { absent_counts_as_used: true, week_starts_on: 1 }).remaining).toBe(6);
+    expect(studentProgress(s, ls)).toMatchObject({ completed: 2, absent: 1, remaining: 6 });
     expect(summarize(ls)).toMatchObject({ total: 4, done: 1, absent: 1, cancelled: 1, pending: 1 });
   });
 });
@@ -320,18 +319,17 @@ describe('progress & counting', () => {
 void [THU, FRI, SAT, SUN];
 
 describe('tháng học = 8 buổi (counted per student, not per calendar month)', () => {
-  const settings = { absent_counts_as_used: false, week_starts_on: 1 as const };
   // student starts Monday 30/11/2026, Mon + Wed
   const s = student({ start_date: '2026-11-30' });
   const versions = [version([MON, WED], '2026-11-30')];
   const all = () => regularDates(s, versions, '2026-11-01', '2027-01-31').map((d) => lesson(d));
 
   it('month 1 = the first 8 lessons from 30/11, across the calendar month boundary', () => {
-    const { positions, cycles } = assignCycles(all(), 8, settings);
+    const { positions, cycles } = assignCycles(all(), 8);
     expect(cycles[0]).toMatchObject({ cycle: 1, from: '2026-11-30', to: '2026-12-23', scheduled: 8 });
     expect(cycles[1]).toMatchObject({ cycle: 2, from: '2026-12-28' });
     const ls = all();
-    const pos = assignCycles(ls, 8, settings).positions;
+    const pos = assignCycles(ls, 8).positions;
     expect(pos.get(ls.find((l) => l.original_date === '2026-11-30')!.id)).toEqual({ cycle: 1, index: 1 });
     expect(pos.get(ls.find((l) => l.original_date === '2026-12-23')!.id)).toEqual({ cycle: 1, index: 8 });
     expect(pos.get(ls.find((l) => l.original_date === '2026-12-28')!.id)).toEqual({ cycle: 2, index: 1 });
@@ -341,20 +339,20 @@ describe('tháng học = 8 buổi (counted per student, not per calendar month)'
     const ls = all();
     const dec7 = ls.find((l) => l.original_date === '2026-12-07')!;
     Object.assign(dec7, { status: 'makeup', actual_date: '2026-12-10' });
-    expect(assignCycles(ls, 8, settings).cycles[0]).toMatchObject({ scheduled: 8, to: '2026-12-23' });
+    expect(assignCycles(ls, 8).cycles[0]).toMatchObject({ scheduled: 8, to: '2026-12-23' });
     Object.assign(ls.find((l) => l.original_date === '2026-12-02')!, { status: 'cancelled' });
-    expect(assignCycles(ls, 8, settings).cycles[0]).toMatchObject({ scheduled: 8, to: '2026-12-28' });
+    expect(assignCycles(ls, 8).cycles[0]).toMatchObject({ scheduled: 8, to: '2026-12-28' });
   });
-  it('absent uses a slot only when configured', () => {
+  it('absent uses its slot and counts as learned', () => {
     const ls = all();
+    Object.assign(ls[0], { status: 'done' });
     Object.assign(ls[1], { status: 'absent' });
-    expect(assignCycles(ls, 8, settings).cycles[0].to).toBe('2026-12-28');
-    expect(assignCycles(ls, 8, { absent_counts_as_used: true }).cycles[0].to).toBe('2026-12-23');
+    expect(assignCycles(ls, 8).cycles[0]).toMatchObject({ to: '2026-12-23', done: 2 });
   });
   it('a month is complete when all 8 are done; current = first incomplete', () => {
     const ls = all();
     ls.slice(0, 8).forEach((l) => (l.status = 'done'));
-    const { cycles } = assignCycles(ls, 8, settings);
+    const { cycles } = assignCycles(ls, 8);
     expect(cycles[0].complete).toBe(true);
     expect(currentCycle(cycles)?.cycle).toBe(2);
   });

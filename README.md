@@ -79,7 +79,8 @@ npm run typecheck
 | Cảnh báo trùng lịch | Khi chọn ngày bù: cảnh báo nếu trùng ngày học định kỳ (kể cả tháng chưa sinh) hoặc trùng buổi bù khác của học viên; thông báo nếu ngày đó đã có học viên khác; cảnh báo nếu ngoài thời gian học. |
 | Lịch sử đầy đủ | Trigger ghi mọi thay đổi trạng thái / ngày / ghi chú vào `lesson_events`. Client chỉ đọc được, không sửa/xóa. |
 | Không ghi đè dữ liệu giữa thiết bị | Cập nhật kèm `updated_at` cũ (optimistic concurrency); nếu thiết bị khác vừa sửa, app báo và tải lại. Realtime tự làm mới các thiết bị đang mở. |
-| Vắng mặt có trừ buổi không? | Tùy chỉnh trong Settings ("Absent vẫn tính là đã dùng"). Cancelled không bao giờ trừ. |
+| Vắng mặt có trừ buổi không? | Có: Absent tính là đã học (trừ buổi, tính vào tháng học). Cancelled không bao giờ trừ. |
+| Tháng học | Tính theo gói buổi của từng học viên (mặc định 8 buổi = 1 tháng), không theo tháng lịch. |
 
 Trạng thái: **Pending** (xám) · **Done** (xanh lá) · **Make-up** đã hẹn (cam) · **Cancelled** (đỏ nhạt) · **Absent** (đỏ).
 Hoàn tác: Done/Absent/Cancelled → về Pending (hoặc về Make-up nếu buổi đã được dời).

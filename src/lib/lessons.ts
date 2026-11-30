@@ -1,6 +1,6 @@
 import { formatDate, isValidISODate, type ISODate } from './dates';
 import { isRegularDay, isWithinStudentPeriod } from './schedule';
-import type { Lesson, LessonPatch, LessonStatus, ScheduleVersion, Settings, Student } from './types';
+import type { Lesson, LessonPatch, LessonStatus, ScheduleVersion, Student } from './types';
 
 export class LessonRuleError extends Error {
   constructor(message: string) {
@@ -224,19 +224,23 @@ export function lessonsInRange(lessons: Lesson[], from: ISODate, to: ISODate): L
 
 export interface StudentProgress {
   paid: number;
+  /** lessons that count as learned: Done + Absent (an absent student still uses the lesson) */
   completed: number;
-  used: number; // completed (+ absent if configured)
+  absent: number;
+  used: number; // = completed
   remaining: number; // may be negative = taught more than paid
   upcoming: number; // pending + scheduled make-ups (all dates)
   makeups: number;
 }
 
-export function studentProgress(student: Pick<Student, 'total_paid_lessons'>, lessons: Lesson[], settings: Settings): StudentProgress {
+/** Absent lessons count as learned (the slot is used); Cancelled lessons never count. */
+export function studentProgress(student: Pick<Student, 'total_paid_lessons'>, lessons: Lesson[]): StudentProgress {
   const s = summarize(lessons);
-  const used = s.done + (settings.absent_counts_as_used ? s.absent : 0);
+  const used = s.done + s.absent;
   return {
     paid: student.total_paid_lessons,
-    completed: s.done,
+    completed: used,
+    absent: s.absent,
     used,
     remaining: student.total_paid_lessons - used,
     upcoming: s.pending,

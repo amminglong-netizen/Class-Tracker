@@ -29,7 +29,7 @@ describe('LocalRepository + service (same rules as the database)', () => {
     const all = await repo.listLessons({ studentId: trang.id });
     expect(all).toHaveLength(9);
     expect(summarize(lessonsInRange(all, '2026-12-01', '2026-12-31'))).toMatchObject({ total: 9, done: 1, makeupDone: 1, pending: 8 });
-    expect(studentProgress(trang, all, await repo.getSettings())).toMatchObject({ completed: 1, remaining: 15 });
+    expect(studentProgress(trang, all)).toMatchObject({ completed: 1, remaining: 15 });
 
     const ev = await repo.listEvents({ lessonId: l.id });
     expect(ev.map((e) => [e.old_status, e.new_status])).toEqual([['makeup', 'done'], ['pending', 'makeup']]);

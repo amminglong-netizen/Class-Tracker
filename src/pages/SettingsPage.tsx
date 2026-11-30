@@ -61,7 +61,7 @@ export function SettingsPage() {
   const exportLessons = () =>
     downloadFile(`lessons-all-${stamp}.csv`, lessonsCSV(sortByDate(data.lessons), data.studentById)).catch((e) => toast.error(errorMessage(e)));
   const exportStudents = () => {
-    const prog = new Map(data.students.map((st) => [st.id, studentProgress(st, data.lessonsByStudent.get(st.id) ?? [], s)]));
+    const prog = new Map(data.students.map((st) => [st.id, studentProgress(st, data.lessonsByStudent.get(st.id) ?? [])]));
     downloadFile(`students-${stamp}.csv`, studentsCSV(data.students, prog)).catch((e) => toast.error(errorMessage(e)));
   };
 
@@ -101,21 +101,13 @@ export function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Quy tắc tính buổi</CardTitle>
-            <CardDescription>Áp dụng cho “Tổng số buổi còn lại”.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <label className="flex items-start gap-3 text-sm">
-              <input
-                type="checkbox"
-                className="mt-0.5 size-5 accent-slate-900"
-                checked={s.absent_counts_as_used}
-                onChange={(e) => save.mutate({ ...s, absent_counts_as_used: e.target.checked })}
-              />
-              <span>
-                <b>Buổi vắng mặt (Absent) vẫn tính là đã dùng</b>
-                <span className="block text-slate-500">Bật nếu học viên vắng không báo trước vẫn bị trừ buổi. Buổi Cancelled không bao giờ bị trừ.</span>
-              </span>
-            </label>
+            <ul className="space-y-1 text-sm text-slate-600">
+              <li>• Done và Absent (vắng): tính là đã học, trừ vào số buổi.</li>
+              <li>• Cancelled (hủy): không tính.</li>
+              <li>• Học bù: vẫn là 1 buổi, không tính thêm.</li>
+            </ul>
             <label className="flex items-center justify-between gap-3 text-sm">
               <span className="font-medium">Tuần bắt đầu từ</span>
               <NativeSelect

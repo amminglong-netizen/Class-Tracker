@@ -1,6 +1,6 @@
 import { addDays, type ISODate } from './dates';
 import { regularDates } from './schedule';
-import type { Lesson, ScheduleVersion, Settings, Student } from './types';
+import type { Lesson, ScheduleVersion, Student } from './types';
 
 export const DEFAULT_LESSONS_PER_CYCLE = 8;
 
@@ -9,14 +9,17 @@ export const DEFAULT_LESSONS_PER_CYCLE = 8;
  * tuition), per student, regardless of calendar months. A student starting on
  * 30/11 has lessons 1–8 in month 1 even if 7 of them fall in December.
  *
- * Lessons that use a slot, in date order: everything except Cancelled, and
- * Absent only when absent lessons count as used. A make-up keeps its single
- * slot (it is the same lesson, just moved), so it never adds a lesson.
+ * Lessons that use a slot, in date order: everything except Cancelled.
+ * Absent counts as learned. A make-up keeps its single slot (it is the same
+ * lesson, just moved), so it never adds a lesson.
  */
-export function usesSlot(l: Lesson, settings: Pick<Settings, 'absent_counts_as_used'>): boolean {
-  if (l.status === 'cancelled') return false;
-  if (l.status === 'absent') return settings.absent_counts_as_used;
-  return true;
+export function usesSlot(l: Lesson): boolean {
+  return l.status !== 'cancelled';
+}
+
+/** Done and Absent both count as learned. */
+export function isLearned(l: Lesson): boolean {
+  return l.status === 'done' || l.status === 'absent';
 }
 
 export interface CyclePosition {
@@ -29,7 +32,7 @@ export interface CycleSummary {
   from: ISODate;
   to: ISODate;
   scheduled: number; // lessons placed in this cycle so far (≤ perCycle)
-  done: number;
+  done: number; // Done + Absent
   complete: boolean; // all perCycle lessons done
 }
 
@@ -39,9 +42,9 @@ export function perCycleOf(student: Partial<Pick<Student, 'lessons_per_cycle'>>)
 }
 
 /** Position of each of the student's lessons inside its "tháng học". */
-export function assignCycles(lessons: Lesson[], perCycle: number, settings: Pick<Settings, 'absent_counts_as_used'>) {
+export function assignCycles(lessons: Lesson[], perCycle: number) {
   const ordered = lessons
-    .filter((l) => usesSlot(l, settings))
+    .filter(usesSlot)
     .sort((a, b) =>
       a.actual_date !== b.actual_date ? (a.actual_date < b.actual_date ? -1 : 1) : a.original_date < b.original_date ? -1 : a.original_date > b.original_date ? 1 : a.id < b.id ? -1 : 1,
     );
@@ -55,7 +58,7 @@ export function assignCycles(lessons: Lesson[], perCycle: number, settings: Pick
     if (!c) c = cycles[cycle - 1] = { cycle, from: l.actual_date, to: l.actual_date, scheduled: 0, done: 0, complete: false };
     c.to = l.actual_date;
     c.scheduled++;
-    if (l.status === 'done' || (l.status === 'absent' && settings.absent_counts_as_used)) c.done++;
+    if (isLearned(l)) c.done++;
   });
   for (const c of cycles) c.complete = c.done >= perCycle;
   return { positions, cycles };
@@ -73,9 +76,9 @@ export function currentCycle(cycles: CycleSummary[]): CycleSummary | undefined {
  * Everything the UI shows about a student's "tháng học". For the last,
  * not-yet-full month the end date is projected from the weekly schedule.
  */
-export function cycleInfo(student: Student, lessons: Lesson[], versions: ScheduleVersion[], settings: Pick<Settings, 'absent_counts_as_used'>) {
+export function cycleInfo(student: Student, lessons: Lesson[], versions: ScheduleVersion[]) {
   const perCycle = perCycleOf(student);
-  const { positions, cycles } = assignCycles(lessons, perCycle, settings);
+  const { positions, cycles } = assignCycles(lessons, perCycle);
   const current = currentCycle(cycles);
   let projectedEnd: ISODate | null = null;
   const last = cycles[cycles.length - 1];

@@ -30,13 +30,13 @@ export function Dashboard() {
   const cycleRows = data.students
     .filter((st) => st.status === 'active' && (!studentId || st.id === studentId))
     .map((st) => {
-      const ci = cycleInfo(st, data.lessonsByStudent.get(st.id) ?? [], data.versions.filter((v) => v.student_id === st.id), data.settings);
+      const ci = cycleInfo(st, data.lessonsByStudent.get(st.id) ?? [], data.versions.filter((v) => v.student_id === st.id));
       return { st, ci, cur: ci.current, end: ci.current ? cycleEnd(ci.current, ci) : null };
     })
     .sort((a, b) => (a.ci.perCycle - (a.cur?.done ?? 0)) - (b.ci.perCycle - (b.cur?.done ?? 0)));
   const lowBalance = data.students
     .filter((st) => st.status === 'active' && (!studentId || st.id === studentId))
-    .map((st) => ({ st, p: studentProgress(st, data.lessonsByStudent.get(st.id) ?? [], data.settings) }))
+    .map((st) => ({ st, p: studentProgress(st, data.lessonsByStudent.get(st.id) ?? []) }))
     .filter(({ st, p }) => st.total_paid_lessons > 0 && p.remaining <= 2)
     .sort((a, b) => a.p.remaining - b.p.remaining);
 
