@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { todayISO, type ISODate, type MonthRef } from '@/lib/dates';
-import type { Backup, Lesson, LessonPatch, Settings, Student, StudentInput } from '@/lib/types';
+import type { Backup, Lesson, LessonPatch, Payment, Settings, Student, StudentInput } from '@/lib/types';
 import { DEFAULT_SETTINGS } from '@/lib/types';
 import { errorMessage } from '@/lib/utils';
 import { repository as repo, storageKind } from './client';
@@ -72,6 +72,16 @@ export function useSaveStudent() {
   return useMutation({
     mutationFn: ({ input, weekdays }: { input: StudentInput; weekdays: number[] }) => repo.saveStudent(input, weekdays, todayISO()),
     onSuccess: () => invalidate(),
+  });
+}
+
+export function useSetPayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ studentId, cycle, payment }: { studentId: string; cycle: number; payment: Payment | null }) => repo.setPayment(studentId, cycle, payment),
+    onSuccess: (_s, v) => toast.success(v.payment ? `Đã ghi nhận đóng tiền tháng học ${v.cycle}` : `Đã bỏ đánh dấu đóng tiền tháng học ${v.cycle}`),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => void qc.invalidateQueries({ queryKey: keys.students }),
   });
 }
 

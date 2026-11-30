@@ -9,9 +9,8 @@ import { Card } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { useAppData } from '@/data/hooks';
 import { todayISO, WEEKDAY_SHORT_VI } from '@/lib/dates';
-import { studentProgress } from '@/lib/lessons';
 import { currentWeekdays } from '@/lib/schedule';
-import { cycleInfo } from '@/lib/cycles';
+import { cycleInfo, unpaidStartedCycles } from '@/lib/cycles';
 import type { StudentStatus } from '@/lib/types';
 import { ErrorBox } from './Dashboard';
 
@@ -70,7 +69,6 @@ export function StudentsPage() {
           {list.map((s) => {
             const sl = data.lessonsByStudent.get(s.id) ?? [];
             const sv = data.versions.filter((v) => v.student_id === s.id);
-            const p = studentProgress(s, sl);
             const ci = cycleInfo(s, sl, sv);
             const cur = ci.current;
             const days = currentWeekdays(sv, today);
@@ -96,7 +94,9 @@ export function StudentsPage() {
                       <span className="shrink-0 text-xs tabular-nums text-slate-500">
                         Tháng học {cur?.cycle ?? 1}: {cur?.done ?? 0}/{ci.perCycle}
                       </span>
-                      {p.paid > 0 && p.remaining <= 0 && <span className="shrink-0 text-xs font-medium text-red-600">hết phí</span>}
+                      {unpaidStartedCycles(s, ci.cycles, today).length > 0 && (
+                        <span className="shrink-0 rounded-full bg-red-50 px-1.5 py-0.5 text-[11px] font-medium text-red-600">Chưa đóng tiền</span>
+                      )}
                     </div>
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-slate-400" />

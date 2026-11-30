@@ -10,8 +10,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { NativeSelect } from '@/components/ui/input';
 import { useAppData, useUpdateLesson } from '@/data/hooks';
 import { formatDate, formatDateLong, monthOf, monthRange, todayISO, type MonthRef } from '@/lib/dates';
-import { isRescheduled, lessonsInRange, markDone, sortByDate, studentProgress, summarize } from '@/lib/lessons';
-import { cycleEnd, cycleInfo } from '@/lib/cycles';
+import { isRescheduled, lessonsInRange, markDone, sortByDate, summarize } from '@/lib/lessons';
+import { cycleEnd, cycleInfo, paymentFor, unpaidStartedCycles } from '@/lib/cycles';
+import { PaymentBadge, PaymentDialog } from '@/components/Payment';
 import type { Lesson, Student } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -21,6 +22,7 @@ export function Dashboard() {
   const [studentId, setStudentId] = useState('');
   const data = useAppData(month);
   const [openLesson, setOpenLesson] = useState<string | null>(null);
+  const [pay, setPay] = useState<{ student: Student; cycle: number; label: string } | null>(null);
 
   const { from, to } = monthRange(month);
   const scoped = useMemo(() => data.lessons.filter((l) => !studentId || l.student_id === studentId), [data.lessons, studentId]);
@@ -34,11 +36,12 @@ export function Dashboard() {
       return { st, ci, cur: ci.current, end: ci.current ? cycleEnd(ci.current, ci) : null };
     })
     .sort((a, b) => (a.ci.perCycle - (a.cur?.done ?? 0)) - (b.ci.perCycle - (b.cur?.done ?? 0)));
-  const lowBalance = data.students
-    .filter((st) => st.status === 'active' && (!studentId || st.id === studentId))
-    .map((st) => ({ st, p: studentProgress(st, data.lessonsByStudent.get(st.id) ?? []) }))
-    .filter(({ st, p }) => st.total_paid_lessons > 0 && p.remaining <= 2)
-    .sort((a, b) => a.p.remaining - b.p.remaining);
+  const unpaid = cycleRows.flatMap(({ st, ci }) =>
+    unpaidStartedCycles(st, ci.cycles, today).map((c) => {
+      const end = cycleEnd(c, ci);
+      return { st, c, label: `${formatDate(c.from)} – ${end.date ? formatDate(end.date) : '?'}${end.projected ? ' (dự kiến)' : ''}` };
+    }),
+  );
 
   const stats = [
     { label: 'Total Students', value: data.students.length, cls: 'text-slate-900' },
@@ -116,6 +119,38 @@ export function Dashboard() {
       {cycleRows.length > 0 && (
         <Card className="mt-4">
           <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              Chưa đóng tiền
+              <span className={cn('rounded-full px-2 py-0.5 text-xs', unpaid.length ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700')}>{unpaid.length}</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {unpaid.length === 0 ? (
+              <p className="py-2 text-center text-sm text-slate-500">Tất cả học viên đã đóng tiền các tháng học đã bắt đầu.</p>
+            ) : (
+              <ul className="divide-y">
+                {unpaid.map(({ st, c, label }) => (
+                  <li key={`${st.id}-${c.cycle}`} className="flex items-center gap-2 py-2">
+                    <Link to={`/students/${st.id}`} className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">{st.name}</div>
+                      <div className="text-xs text-slate-500">
+                        Tháng học {c.cycle} · {label}
+                      </div>
+                    </Link>
+                    <Button size="sm" variant="outline" onClick={() => setPay({ student: st, cycle: c.cycle, label })}>
+                      Đã đóng
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {cycleRows.length > 0 && (
+        <Card className="mt-4">
+          <CardHeader>
             <CardTitle>Tháng học của học viên</CardTitle>
           </CardHeader>
           <CardContent className="divide-y">
@@ -128,7 +163,8 @@ export function Dashboard() {
                     {cur && ` · ${formatDate(cur.from).slice(0, 5)} – ${end?.date ? formatDate(end.date).slice(0, 5) : '?'}${end?.projected ? ' (dự kiến)' : ''}`}
                   </div>
                 </div>
-                <div className="w-24 shrink-0">
+                <PaymentBadge payment={cur ? paymentFor(st, cur.cycle) : undefined} className="shrink-0" />
+                <div className="w-20 shrink-0">
                   <div className="text-right text-xs font-semibold tabular-nums text-sky-700">
                     {cur?.done ?? 0}/{ci.perCycle} buổi
                   </div>
@@ -142,24 +178,8 @@ export function Dashboard() {
         </Card>
       )}
 
-      {lowBalance.length > 0 && (
-        <Card className="mt-4">
-          <CardHeader>
-            <CardTitle>Sắp hết buổi đã đóng phí</CardTitle>
-          </CardHeader>
-          <CardContent className="divide-y">
-            {lowBalance.map(({ st, p }) => (
-              <Link key={st.id} to={`/students/${st.id}`} className="flex items-center justify-between py-2 text-sm">
-                <span className="font-medium">{st.name}</span>
-                <span className={cn('tabular-nums', p.remaining < 0 ? 'text-red-600' : 'text-amber-600')}>
-                  {p.remaining < 0 ? `Vượt ${-p.remaining} buổi` : `Còn ${p.remaining}/${p.paid} buổi`}
-                </span>
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
-      )}
 
+      {pay && <PaymentDialog student={data.studentById.get(pay.student.id) ?? pay.student} cycle={pay.cycle} cycleLabel={pay.label} onClose={() => setPay(null)} />}
       <LessonDialog
         lessonId={openLesson}
         onClose={() => setOpenLesson(null)}

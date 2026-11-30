@@ -32,6 +32,7 @@ create table public.students (
   end_date           date,
   total_paid_lessons integer not null default 0 check (total_paid_lessons between 0 and 10000),
   lessons_per_cycle  integer not null default 8 check (lessons_per_cycle between 1 and 100), -- buổi / tháng học
+  payments           jsonb not null default '[]'::jsonb check (jsonb_typeof(payments) = 'array'), -- [{cycle, paid_at, amount, note}]
   notes              text,
   status             public.student_status not null default 'active',
   created_at         timestamptz not null default now(),
@@ -312,12 +313,12 @@ begin
 
   delete from public.students where user_id = v_uid; -- cascades to schedules, lessons, history
 
-  insert into public.students (id, user_id, name, phone, course, start_date, end_date, total_paid_lessons, lessons_per_cycle, notes, status, created_at, updated_at)
-  select r.id, v_uid, r.name, r.phone, r.course, r.start_date, r.end_date, r.total_paid_lessons, coalesce(r.lessons_per_cycle, 8), r.notes, r.status,
+  insert into public.students (id, user_id, name, phone, course, start_date, end_date, total_paid_lessons, lessons_per_cycle, payments, notes, status, created_at, updated_at)
+  select r.id, v_uid, r.name, r.phone, r.course, r.start_date, r.end_date, r.total_paid_lessons, coalesce(r.lessons_per_cycle, 8), coalesce(r.payments, '[]'), r.notes, r.status,
          coalesce(r.created_at, now()), coalesce(r.updated_at, now())
   from jsonb_to_recordset(coalesce(p_backup -> 'students', '[]')) as r(
     id uuid, name text, phone text, course text, start_date date, end_date date,
-    total_paid_lessons int, lessons_per_cycle int, notes text, status public.student_status, created_at timestamptz, updated_at timestamptz);
+    total_paid_lessons int, lessons_per_cycle int, payments jsonb, notes text, status public.student_status, created_at timestamptz, updated_at timestamptz);
   get diagnostics v_students = row_count;
 
   insert into public.schedule_versions (id, user_id, student_id, weekdays, effective_from, created_at)

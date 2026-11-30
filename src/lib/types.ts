@@ -16,6 +16,8 @@ export interface Student {
   total_paid_lessons: number;
   /** Lessons that make up one "tháng học" (tuition month). Default 8. */
   lessons_per_cycle: number;
+  /** Tuition payments, one per "tháng học" that has been paid. */
+  payments?: Payment[];
   notes: string | null;
   status: StudentStatus;
   created_at: string;
@@ -50,6 +52,14 @@ export interface Lesson {
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** Tuition paid for one "tháng học" (cycle) of a student. */
+export interface Payment {
+  cycle: number;
+  paid_at: ISODate;
+  amount: number | null; // VND, optional
+  note: string | null;
 }
 
 export type LessonPatch = Partial<Pick<Lesson, 'status' | 'actual_date' | 'note'>>;

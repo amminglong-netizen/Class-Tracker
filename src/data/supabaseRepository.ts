@@ -8,6 +8,7 @@ import {
   type Lesson,
   type LessonEvent,
   type LessonPatch,
+  type Payment,
   type ScheduleVersion,
   type Settings,
   type Student,
@@ -47,6 +48,13 @@ export class SupabaseRepository implements Repository {
       p_today: today,
     });
     return check(res) as Student;
+  }
+
+  async setPayment(studentId: string, cycle: number, payment: Payment | null) {
+    const { payments = [] } = check(await this.sb.from('students').select('payments').eq('id', studentId).single()) as { payments: Payment[] };
+    const others = payments.filter((p) => p.cycle !== cycle);
+    const next = payment ? [...others, { ...payment, cycle }].sort((a, b) => a.cycle - b.cycle) : others;
+    return check(await this.sb.from('students').update({ payments: next }).eq('id', studentId).select('*').single()) as Student;
   }
 
   async deleteStudent(id: string) {

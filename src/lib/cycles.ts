@@ -1,6 +1,6 @@
 import { addDays, type ISODate } from './dates';
 import { regularDates } from './schedule';
-import type { Lesson, ScheduleVersion, Student } from './types';
+import type { Lesson, Payment, ScheduleVersion, Student } from './types';
 
 export const DEFAULT_LESSONS_PER_CYCLE = 8;
 
@@ -93,4 +93,13 @@ export function cycleInfo(student: Student, lessons: Lesson[], versions: Schedul
 export function cycleEnd(c: CycleSummary, info: { perCycle: number; projectedEnd: ISODate | null; lastCycle?: CycleSummary }): { date: ISODate | null; projected: boolean } {
   if (c.scheduled >= info.perCycle) return { date: c.to, projected: false };
   return { date: c === info.lastCycle ? info.projectedEnd : c.to, projected: true };
+}
+
+export function paymentFor(student: Pick<Student, 'payments'>, cycle: number): Payment | undefined {
+  return (student.payments ?? []).find((p) => p.cycle === cycle);
+}
+
+/** Tháng học that have already started (first lesson on/before today) but are not paid. */
+export function unpaidStartedCycles(student: Pick<Student, 'payments'>, cycles: CycleSummary[], today: ISODate): CycleSummary[] {
+  return cycles.filter((c) => c.from <= today && !paymentFor(student, c.cycle));
 }

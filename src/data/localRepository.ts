@@ -7,6 +7,7 @@ import {
   type Lesson,
   type LessonEvent,
   type LessonPatch,
+  type Payment,
   type ScheduleVersion,
   type Settings,
   type Student,
@@ -161,6 +162,18 @@ export class LocalRepository implements Repository {
     const touched = new Set(db.lesson_events.filter((e) => e.student_id === student.id).map((e) => e.lesson_id));
     const drop = new Set(lessonsToPrune(student, versions, lessons, touched, today).map((l) => l.id));
     if (drop.size) db.lessons = db.lessons.filter((l) => !drop.has(l.id));
+  }
+
+  async setPayment(studentId: string, cycle: number, payment: Payment | null) {
+    return this.tx((db) => {
+      const idx = db.students.findIndex((s) => s.id === studentId);
+      if (idx < 0) throw new Error('Không tìm thấy học viên.');
+      const others = (db.students[idx].payments ?? []).filter((p) => p.cycle !== cycle);
+      const payments = payment ? [...others, { ...payment, cycle }].sort((a, b) => a.cycle - b.cycle) : others;
+      const next = { ...db.students[idx], payments, updated_at: nowTs() };
+      db.students[idx] = next;
+      return next;
+    });
   }
 
   async deleteStudent(id: string) {

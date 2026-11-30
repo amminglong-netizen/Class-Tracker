@@ -4,6 +4,7 @@ import { StaleDataError } from '../src/data/repository';
 import { ensureLessons, generationWindow, updateLesson } from '../src/data/service';
 import { cancelMakeup, LessonRuleError, markDone, revert, scheduleMakeup, studentProgress, summarize, lessonsInRange } from '../src/lib/lessons';
 import type { StudentInput } from '../src/lib/types';
+import { assignCycles, unpaidStartedCycles } from '../src/lib/cycles';
 
 const trangInput: StudentInput = {
   name: 'Trang', phone: '0901234567', course: 'IELTS 6.5', start_date: '2026-11-01', end_date: null,
@@ -89,6 +90,25 @@ describe('LocalRepository + service (same rules as the database)', () => {
     expect(await fresh.listLessons()).toEqual(await repo.listLessons());
     expect(await fresh.listEvents()).toEqual(await repo.listEvents());
     await expect(fresh.restoreBackup({ ...backup, app: 'other' })).rejects.toThrow();
+  });
+
+  it('records tuition payments per tháng học, kept through edits and backups', async () => {
+    const repo = new LocalRepository(memoryStore());
+    const s = await repo.saveStudent(trangInput, [1, 3], '2026-11-30');
+    await ensureLessons(repo, '2026-11-01', '2026-12-31');
+    await repo.setPayment(s.id, 1, { cycle: 1, paid_at: '2026-11-01', amount: 1200000, note: null });
+    await repo.setPayment(s.id, 2, { cycle: 2, paid_at: '2026-11-28', amount: null, note: 'chuyển khoản' });
+    await repo.saveStudent({ ...trangInput, id: s.id, name: 'Trang Nguyễn' }, [1, 3], '2026-11-30'); // edit keeps payments
+    let st = (await repo.listStudents())[0];
+    expect(st.payments?.map((p) => p.cycle)).toEqual([1, 2]);
+    const { cycles } = assignCycles(await repo.listLessons({ studentId: s.id }), 8);
+    expect(unpaidStartedCycles(st, cycles, '2026-12-31').map((c) => c.cycle)).toEqual([3]);
+    await repo.setPayment(s.id, 2, null);
+    st = (await repo.listStudents())[0];
+    expect(st.payments?.map((p) => p.cycle)).toEqual([1]);
+    const fresh = new LocalRepository(memoryStore());
+    await fresh.restoreBackup(JSON.parse(JSON.stringify(await repo.exportBackup())));
+    expect((await fresh.listStudents())[0].payments).toEqual([{ cycle: 1, paid_at: '2026-11-01', amount: 1200000, note: null }]);
   });
 
   it('generation window covers the viewed month', () => {

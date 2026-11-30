@@ -1,5 +1,5 @@
 import type { ISODate } from '@/lib/dates';
-import type { Backup, Lesson, LessonEvent, LessonPatch, ScheduleVersion, Settings, Student, StudentInput } from '@/lib/types';
+import type { Backup, Lesson, LessonEvent, LessonPatch, Payment, ScheduleVersion, Settings, Student, StudentInput } from '@/lib/types';
 
 export interface LessonQuery {
   studentId?: string;
@@ -26,6 +26,8 @@ export interface Repository {
   /** Create/update a student and their weekly schedule (atomic). */
   saveStudent(input: StudentInput, weekdays: number[], today: ISODate): Promise<Student>;
   deleteStudent(id: string): Promise<void>;
+  /** Mark a tháng học as paid (payment) or unpaid (null). */
+  setPayment(studentId: string, cycle: number, payment: Payment | null): Promise<Student>;
 
   listScheduleVersions(): Promise<ScheduleVersion[]>;
 

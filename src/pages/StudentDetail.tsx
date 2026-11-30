@@ -13,7 +13,9 @@ import { useAppData, useDeleteStudent } from '@/data/hooks';
 import { formatDate, formatMonth, monthOf, monthRange, todayISO, WEEKDAY_LABELS_VI, type ISODate, type MonthRef } from '@/lib/dates';
 import { isRescheduled, lessonsInRange, sortByDate, studentProgress } from '@/lib/lessons';
 import { currentWeekdays } from '@/lib/schedule';
-import { cycleEnd, cycleInfo } from '@/lib/cycles';
+import { cycleEnd, cycleInfo, paymentFor } from '@/lib/cycles';
+import { PaymentBadge, PaymentDialog } from '@/components/Payment';
+import { formatMoney } from '@/lib/utils';
 import { cn, errorMessage } from '@/lib/utils';
 
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -26,6 +28,7 @@ export function StudentDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [day, setDay] = useState<ISODate | null>(null);
   const [openLesson, setOpenLesson] = useState<string | null>(null);
+  const [payCycle, setPayCycle] = useState<number | null>(null);
   const del = useDeleteStudent();
   const confirm = useConfirm();
   const navigate = useNavigate();
@@ -103,12 +106,18 @@ export function StudentDetail() {
           sub={cur ? `${formatDate(cur.from).slice(0, 5)} – ${curEnd?.date ? formatDate(curEnd.date).slice(0, 5) : '?'}${curEnd?.projected ? ' (dự kiến)' : ''}` : 'chưa có buổi'}
         />
         <Stat label="Tổng buổi đã học" value={p.completed} cls="text-emerald-600" sub={p.absent ? `gồm ${p.absent} buổi vắng` : undefined} />
-        <Stat
-          label="Còn lại (đã đóng phí)"
-          value={p.remaining}
-          cls={p.remaining < 0 ? 'text-red-600' : 'text-slate-900'}
-          sub={p.remaining < 0 ? `vượt ${-p.remaining} buổi` : `trên ${p.paid} buổi`}
-        />
+        <button className="text-left" onClick={() => setPayCycle(cur?.cycle ?? 1)}>
+          <Stat
+            label={`Học phí tháng học ${cur?.cycle ?? 1}`}
+            value={paymentFor(student, cur?.cycle ?? 1) ? 'Đã đóng' : 'Chưa đóng'}
+            cls={paymentFor(student, cur?.cycle ?? 1) ? 'text-emerald-600 text-xl' : 'text-red-600 text-xl'}
+            sub={
+              paymentFor(student, cur?.cycle ?? 1)
+                ? `${formatDate(paymentFor(student, cur?.cycle ?? 1)!.paid_at)}${paymentFor(student, cur?.cycle ?? 1)!.amount ? ' · ' + formatMoney(paymentFor(student, cur?.cycle ?? 1)!.amount) : ''}`
+                : 'Bấm để ghi nhận'
+            }
+          />
+        </button>
         <Stat label="Buổi học bù" value={p.makeups} cls="text-orange-500" />
       </div>
 
@@ -186,6 +195,18 @@ export function StudentDetail() {
                           {formatDate(c.from)} – {end.date ? formatDate(end.date) : '?'}
                           {end.projected && end.date ? ' (dự kiến)' : ''}
                         </div>
+                        <button
+                          className="mt-1.5 flex w-full items-center justify-between gap-2 rounded-md py-0.5 text-left text-xs"
+                          onClick={() => setPayCycle(c.cycle)}
+                          aria-label={`Học phí tháng học ${c.cycle}`}
+                        >
+                          <PaymentBadge payment={paymentFor(student, c.cycle)} />
+                          <span className="text-slate-500">
+                            {paymentFor(student, c.cycle)
+                              ? `${formatDate(paymentFor(student, c.cycle)!.paid_at)}${paymentFor(student, c.cycle)!.amount ? ' · ' + formatMoney(paymentFor(student, c.cycle)!.amount) : ''}`
+                              : 'Ghi nhận đóng tiền ›'}
+                          </span>
+                        </button>
                         {!c.complete && (
                           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
                             <div className="h-full rounded-full bg-sky-500" style={{ width: `${Math.round((c.done / ci.perCycle) * 100)}%` }} />
@@ -271,6 +292,17 @@ export function StudentDetail() {
         </div>
       </div>
 
+      <PaymentDialog
+        student={student}
+        cycle={payCycle}
+        cycleLabel={(() => {
+          const c = ci.cycles.find((x) => x.cycle === payCycle);
+          if (!c) return undefined;
+          const e = cycleEnd(c, ci);
+          return `${formatDate(c.from)} – ${e.date ? formatDate(e.date) : '?'}`;
+        })()}
+        onClose={() => setPayCycle(null)}
+      />
       <StudentFormDialog open={editOpen} onOpenChange={setEditOpen} student={student} versions={data.versions} />
       <DayDialog date={day} onClose={() => setDay(null)} filterStudentId={student.id} {...ctx} />
       <LessonDialog lessonId={openLesson} onClose={() => setOpenLesson(null)} {...ctx} />
