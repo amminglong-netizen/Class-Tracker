@@ -1,0 +1,242 @@
+import { ArrowLeft, Pencil, Phone, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
+import { DayDialog, LessonDialog } from '@/components/LessonDialog';
+import { MonthCalendar, MonthNav } from '@/components/MonthCalendar';
+import { StudentFormDialog } from '@/components/StudentForm';
+import { LessonStatusBadge, StatusLegend, StudentStatusBadge } from '@/components/status';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useConfirm } from '@/components/ui/confirm';
+import { useAppData, useDeleteStudent } from '@/data/hooks';
+import { formatDate, formatMonth, monthOf, monthRange, todayISO, WEEKDAY_LABELS_VI, type ISODate, type MonthRef } from '@/lib/dates';
+import { isRescheduled, lessonsInRange, sortByDate, studentProgress, summarize } from '@/lib/lessons';
+import { currentWeekdays } from '@/lib/schedule';
+import { cn, errorMessage } from '@/lib/utils';
+
+const ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+export function StudentDetail() {
+  const { id = '' } = useParams();
+  const today = todayISO();
+  const [month, setMonth] = useState<MonthRef>(monthOf(today));
+  const data = useAppData(month);
+  const [editOpen, setEditOpen] = useState(false);
+  const [day, setDay] = useState<ISODate | null>(null);
+  const [openLesson, setOpenLesson] = useState<string | null>(null);
+  const del = useDeleteStudent();
+  const confirm = useConfirm();
+  const navigate = useNavigate();
+
+  const student = data.studentById.get(id);
+  const lessons = useMemo(() => data.lessonsByStudent.get(id) ?? [], [data.lessonsByStudent, id]);
+  const versions = useMemo(() => data.versions.filter((v) => v.student_id === id).sort((a, b) => (a.effective_from < b.effective_from ? 1 : -1)), [data.versions, id]);
+
+  if (data.isLoading) return <p className="py-8 text-center text-sm text-slate-500">Đang tải…</p>;
+  if (!student)
+    return (
+      <div className="py-10 text-center">
+        <p className="text-slate-500">Không tìm thấy học viên.</p>
+        <Button asChild variant="link">
+          <Link to="/students">Quay lại danh sách</Link>
+        </Button>
+      </div>
+    );
+
+  const p = studentProgress(student, lessons, data.settings);
+  const { from, to } = monthRange(month);
+  const monthLessons = sortByDate(lessonsInRange(lessons, from, to));
+  const ms = summarize(monthLessons);
+  const makeups = sortByDate(lessons.filter(isRescheduled)).reverse();
+  const weekdays = currentWeekdays(versions, today);
+  const ctx = { lessons: data.lessons, studentById: data.studentById, versions: data.versions, today };
+
+  const onDelete = async () => {
+    const ok = await confirm({
+      title: `Xóa học viên ${student.name}?`,
+      description: `Toàn bộ ${lessons.length} buổi học và lịch sử của học viên sẽ bị xóa vĩnh viễn. Nên tải bản sao lưu trước (Settings → Backup).`,
+      confirmText: 'Xóa vĩnh viễn',
+      destructive: true,
+    });
+    if (!ok) return;
+    del.mutate(student.id, {
+      onSuccess: () => {
+        toast.success('Đã xóa học viên');
+        navigate('/students', { replace: true });
+      },
+      onError: (e) => toast.error(errorMessage(e)),
+    });
+  };
+
+  return (
+    <>
+      <div className="mb-4 flex items-center gap-2">
+        <Button asChild variant="ghost" size="icon" className="-ml-2">
+          <Link to="/students" aria-label="Quay lại">
+            <ArrowLeft />
+          </Link>
+        </Button>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h1 className="truncate text-xl font-bold md:text-2xl">{student.name}</h1>
+            <StudentStatusBadge status={student.status} />
+          </div>
+          <p className="truncate text-sm text-slate-500">{student.course || 'Chưa có lớp'}</p>
+        </div>
+        <Button variant="outline" size="icon" onClick={() => setEditOpen(true)} aria-label="Sửa học viên">
+          <Pencil />
+        </Button>
+        <Button variant="outline" size="icon" onClick={onDelete} aria-label="Xóa học viên" className="text-red-600">
+          <Trash2 />
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+        <Stat label="Đã hoàn thành" value={p.completed} cls="text-emerald-600" />
+        <Stat
+          label="Còn lại (đã đóng phí)"
+          value={p.remaining}
+          cls={p.remaining < 0 ? 'text-red-600' : 'text-slate-900'}
+          sub={p.remaining < 0 ? `vượt ${-p.remaining} buổi` : `trên ${p.paid} buổi`}
+        />
+        <Stat label="Sắp tới / chờ xác nhận" value={p.upcoming} cls="text-slate-500" />
+        <Stat label="Buổi học bù" value={p.makeups} cls="text-orange-500" />
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_340px]">
+        <Card>
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+            <CardTitle>Lịch học {formatMonth(month).toLowerCase()}</CardTitle>
+            <MonthNav month={month} onChange={setMonth} />
+          </CardHeader>
+          <CardContent>
+            <MonthCalendar
+              month={month}
+              lessons={lessons}
+              studentById={data.studentById}
+              single
+              today={today}
+              weekStartsOn={data.settings.week_starts_on}
+              onDayClick={setDay}
+            />
+            <StatusLegend className="mt-3" />
+            <div className="mt-3 text-sm text-slate-600">
+              Tháng này: <b>{ms.total}</b> buổi · <span className="text-emerald-600">{ms.done} Done</span> · {ms.pending} chờ ·{' '}
+              <span className="text-orange-600">{ms.makeupTotal} học bù</span> · <span className="text-red-500">{ms.cancelled + ms.absent} hủy/vắng</span>
+            </div>
+            <ul className="mt-3 divide-y border-t">
+              {monthLessons.map((l) => (
+                <li key={l.id}>
+                  <button className="flex w-full items-center justify-between gap-2 py-2 text-left text-sm" onClick={() => setOpenLesson(l.id)}>
+                    <span>
+                      {formatDate(l.actual_date)}
+                      {isRescheduled(l) && <span className="ml-2 text-xs text-orange-600">(bù cho {formatDate(l.original_date)})</span>}
+                      {l.note && <span className="block max-w-[14rem] truncate text-xs text-slate-500">{l.note}</span>}
+                    </span>
+                    <LessonStatusBadge lesson={l} />
+                  </button>
+                </li>
+              ))}
+              {monthLessons.length === 0 && <li className="py-3 text-center text-sm text-slate-500">Không có buổi học trong tháng này.</li>}
+            </ul>
+          </CardContent>
+        </Card>
+
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Thông tin</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {student.phone && (
+                <a href={`tel:${student.phone}`} className="flex items-center gap-2 text-sky-700">
+                  <Phone className="size-4" /> {student.phone}
+                </a>
+              )}
+              <Row k="Start Date" v={formatDate(student.start_date)} />
+              <Row k="End Date" v={student.end_date ? formatDate(student.end_date) : '—'} />
+              <Row k="Total Paid Lessons" v={String(student.total_paid_lessons)} />
+              <div>
+                <div className="mb-1 text-slate-500">Weekly Schedule</div>
+                <div className="flex flex-wrap gap-1">
+                  {ORDER.filter((d) => weekdays.includes(d)).map((d) => (
+                    <span key={d} className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-medium text-white">
+                      {WEEKDAY_LABELS_VI[d]}
+                    </span>
+                  ))}
+                </div>
+                {versions.length > 1 && (
+                  <details className="mt-2 text-xs text-slate-500">
+                    <summary className="cursor-pointer">Lịch sử thay đổi lịch cố định</summary>
+                    <ul className="mt-1 space-y-0.5">
+                      {versions.map((v) => (
+                        <li key={v.id}>
+                          Từ {formatDate(v.effective_from)}: {ORDER.filter((d) => v.weekdays.includes(d)).map((d) => WEEKDAY_LABELS_VI[d]).join(', ')}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </div>
+              {student.notes && (
+                <div>
+                  <div className="text-slate-500">Notes</div>
+                  <p className="whitespace-pre-wrap">{student.notes}</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Lịch sử học bù</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {makeups.length === 0 ? (
+                <p className="text-sm text-slate-500">Chưa có buổi học bù.</p>
+              ) : (
+                <ul className="divide-y text-sm">
+                  {makeups.map((l) => (
+                    <li key={l.id}>
+                      <button className="flex w-full items-center justify-between gap-2 py-2 text-left" onClick={() => setOpenLesson(l.id)}>
+                        <span>
+                          <span className="text-slate-400 line-through">{formatDate(l.original_date)}</span> → <b>{formatDate(l.actual_date)}</b>
+                          {l.note && <span className="block max-w-[12rem] truncate text-xs text-slate-500">{l.note}</span>}
+                        </span>
+                        <LessonStatusBadge lesson={l} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <StudentFormDialog open={editOpen} onOpenChange={setEditOpen} student={student} versions={data.versions} />
+      <DayDialog date={day} onClose={() => setDay(null)} filterStudentId={student.id} {...ctx} />
+      <LessonDialog lessonId={openLesson} onClose={() => setOpenLesson(null)} {...ctx} />
+    </>
+  );
+}
+
+function Stat({ label, value, cls, sub }: { label: string; value: number; cls?: string; sub?: string }) {
+  return (
+    <Card className="p-3 md:p-4">
+      <div className="text-xs font-medium text-slate-500">{label}</div>
+      <div className={cn('mt-1 text-2xl font-bold tabular-nums', cls)}>{value}</div>
+      {sub && <div className="text-xs text-slate-400">{sub}</div>}
+    </Card>
+  );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex justify-between gap-2">
+      <span className="text-slate-500">{k}</span>
+      <span className="font-medium">{v}</span>
+    </div>
+  );
+}
