@@ -74,10 +74,32 @@ export function Layout() {
   );
 }
 
+const NOTE_KEY = 'student-lesson-tracker:local-note-dismissed';
+
+/** One-time reminder that data stays in this browser; dismissed for good with "Đã hiểu". */
 function DemoNote({ className }: { className?: string }) {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(NOTE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  if (hidden) return null;
+  const dismiss = () => {
+    setHidden(true);
+    try {
+      localStorage.setItem(NOTE_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  };
   return (
-    <div className={cn('rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800', className)}>
-      Dữ liệu chỉ lưu trên trình duyệt này. Nhớ vào Settings tải bản sao lưu định kỳ.
+    <div className={cn('flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800', className)}>
+      <span className="flex-1">Dữ liệu lưu trên trình duyệt của máy này. Thỉnh thoảng vào Cài đặt tải bản sao lưu để phòng mất máy.</span>
+      <button onClick={dismiss} className="shrink-0 rounded-md bg-amber-100 px-2 py-1 font-semibold text-amber-900 hover:bg-amber-200">
+        Đã hiểu
+      </button>
     </div>
   );
 }
