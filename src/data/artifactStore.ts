@@ -120,6 +120,15 @@ export async function connectArtifactStore(legacyLocal: KeyValueStore): Promise<
   if (!db || !user) return null;
   const uid: string | null = await user.id();
   if (!uid) return null;
+  // Someone the app was shared with at view-only level cannot save in the
+  // artifact's storage → keep their data in their own browser instead.
+  let canWrite: boolean | null = null;
+  try {
+    canWrite = typeof user.can === 'function' ? await user.can('data.write') : null;
+  } catch {
+    canWrite = null;
+  }
+  if (canWrite === false) return null;
 
   const col = db.collection(`data/users/${uid}`);
   const first = await timeout<any>(col.get(), 20_000);
@@ -165,6 +174,8 @@ export async function connectArtifactStore(legacyLocal: KeyValueStore): Promise<
         'error',
         code === 'quota_exceeded'
           ? 'Kho dữ liệu đã đầy. Hãy tải bản sao lưu và xóa bớt học viên cũ.'
+          : code === 'invalid_argument'
+            ? 'Tài khoản của bạn chưa được quyền lưu dữ liệu trong app này. Hãy nhờ người chia sẻ cấp quyền, và tải bản sao lưu để giữ dữ liệu.'
           : 'Chưa lưu được lên cloud. Dữ liệu vẫn còn trên trang này và sẽ được lưu lại ở lần thay đổi tiếp theo.',
       );
     } finally {

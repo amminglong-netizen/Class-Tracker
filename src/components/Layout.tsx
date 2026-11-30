@@ -77,7 +77,7 @@ export function Layout() {
 function DemoNote({ className }: { className?: string }) {
   return (
     <div className={cn('rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800', className)}>
-      Dữ liệu chỉ lưu trên trình duyệt này. Mở app qua link Claude để lưu cloud và đồng bộ các thiết bị.
+      Dữ liệu chỉ lưu trên trình duyệt này. Nhớ vào Settings tải bản sao lưu định kỳ.
     </div>
   );
 }

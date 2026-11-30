@@ -85,6 +85,14 @@ describe('Claude artifact cloud storage', () => {
     expect(await connectArtifactStore(memoryStore())).toBeNull();
   });
 
+  it('a view-only viewer (cannot write) falls back to browser storage', async () => {
+    const rt = server.runtime('guest');
+    (globalThis as { window?: unknown }).window = {
+      claude: { use: async (n: string) => (n === 'user' ? { id: async () => 'guest', can: async () => false } : rt.use(n)) },
+    };
+    expect(await connectArtifactStore(memoryStore())).toBeNull();
+  });
+
   it('split/join round-trips and chunks big months under the 256 KiB limit', () => {
     const lessons = Array.from({ length: 3000 }, (_, i) => ({
       id: `l${i}`, student_id: 's', original_date: '2026-12-07', actual_date: '2026-12-07', status: 'pending', note: 'x'.repeat(40),
