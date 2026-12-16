@@ -81,12 +81,14 @@ export function cycleInfo(student: Student, lessons: Lesson[], versions: Schedul
   const { positions, cycles } = assignCycles(lessons, perCycle);
   const current = currentCycle(cycles);
   let projectedEnd: ISODate | null = null;
+  /** Dates (from the weekly schedule) that will fill the rest of the last tháng học. */
+  let projected: ISODate[] = [];
   const last = cycles[cycles.length - 1];
   if (last && last.scheduled < perCycle) {
-    const upcoming = regularDates(student, versions, addDays(last.to, 1), addDays(last.to, 400));
-    projectedEnd = upcoming[perCycle - last.scheduled - 1] ?? null;
+    projected = regularDates(student, versions, addDays(last.to, 1), addDays(last.to, 400)).slice(0, perCycle - last.scheduled);
+    projectedEnd = projected[perCycle - last.scheduled - 1] ?? null;
   }
-  return { perCycle, positions, cycles, current, projectedEnd, lastCycle: last };
+  return { perCycle, positions, cycles, current, projectedEnd, projected, lastCycle: last };
 }
 
 /** End date of a cycle: real if full, projected for the last one. */

@@ -112,7 +112,7 @@ describe('Claude artifact cloud storage', () => {
     let l = (await phone.repo.listLessons({ studentId: s.id })).find((x) => x.original_date === '2026-12-07')!;
     l = await updateLesson(phone.repo, l, scheduleMakeup(l, '2026-12-10'));
     await settle();
-    expect([...server.docs.keys()].map((k) => k.split('/').pop()).sort()).toEqual(['e-2026-11~0', 'l-2026-12~0', 'meta']);
+    expect([...server.docs.keys()].map((k) => k.split('/').pop()).sort()).toEqual([`e-${new Date().toISOString().slice(0, 7)}~0`, 'l-2026-12~0', 'meta'].sort()); // history is filed by the month it happened
 
     const laptop = await device(server);
     const seen = await laptop.repo.listLessons({ studentId: s.id });

@@ -1,4 +1,4 @@
-import { ArrowLeft, Pencil, Phone, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Phone, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -10,9 +10,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm';
 import { useAppData, useDeleteStudent } from '@/data/hooks';
-import { formatDate, formatMonth, monthOf, monthRange, todayISO, WEEKDAY_LABELS_VI, type ISODate, type MonthRef } from '@/lib/dates';
-import { isRescheduled, lessonsInRange, sortByDate, studentProgress } from '@/lib/lessons';
+import { formatDate, formatMonth, monthOf, todayISO, WEEKDAY_LABELS_VI, type ISODate, type MonthRef } from '@/lib/dates';
+import { isRescheduled, sortByDate, studentProgress } from '@/lib/lessons';
 import { currentWeekdays } from '@/lib/schedule';
+import type { Lesson } from '@/lib/types';
 import { cycleEnd, cycleInfo, paymentFor } from '@/lib/cycles';
 import { PaymentBadge, PaymentDialog } from '@/components/Payment';
 import { formatMoney } from '@/lib/utils';
@@ -29,6 +30,7 @@ export function StudentDetail() {
   const [day, setDay] = useState<ISODate | null>(null);
   const [openLesson, setOpenLesson] = useState<string | null>(null);
   const [payCycle, setPayCycle] = useState<number | null>(null);
+  const [listCycle, setListCycle] = useState<number | null>(null); // null = current tháng học
   const del = useDeleteStudent();
   const confirm = useConfirm();
   const navigate = useNavigate();
@@ -49,11 +51,33 @@ export function StudentDetail() {
     );
 
   const p = studentProgress(student, lessons);
-  const { from, to } = monthRange(month);
-  const monthLessons = sortByDate(lessonsInRange(lessons, from, to));
   const ci = cycleInfo(student, lessons, versions);
   const cur = ci.current;
   const curEnd = cur ? cycleEnd(cur, ci) : null;
+  // the lesson list shows one whole tháng học: lessons 1 → perCycle
+  const shown = ci.cycles.find((c) => c.cycle === (listCycle ?? cur?.cycle)) ?? cur;
+  const shownEnd = shown ? cycleEnd(shown, ci) : null;
+  const shownLessons = shown
+    ? lessons
+        .filter((l) => ci.positions.get(l.id)?.cycle === shown.cycle)
+        .sort((a, b) => ci.positions.get(a.id)!.index - ci.positions.get(b.id)!.index)
+    : [];
+  // cancelled lessons in that period are listed too (they do not take a slot)
+  const shownCancelled = shown
+    ? lessons.filter((l) => l.status === 'cancelled' && l.actual_date >= shown.from && l.actual_date <= (shownEnd?.date ?? shown.to))
+    : [];
+  const shownRows: ({ kind: 'lesson'; lesson: Lesson } | { kind: 'projected'; date: string; index: number })[] = [
+    ...shownLessons.map((lesson) => ({ kind: 'lesson' as const, lesson })),
+    ...(shown && shown === ci.lastCycle ? ci.projected.map((date, i) => ({ kind: 'projected' as const, date, index: shown.scheduled + i + 1 })) : []),
+  ];
+  for (const c of shownCancelled) {
+    const at = shownRows.findIndex((r) => (r.kind === 'lesson' ? r.lesson.actual_date : r.date) > c.actual_date);
+    shownRows.splice(at < 0 ? shownRows.length : at, 0, { kind: 'lesson', lesson: c });
+  }
+  const goCycle = (d: number) => {
+    const n = (shown?.cycle ?? 1) + d;
+    if (ci.cycles.some((c) => c.cycle === n)) setListCycle(n);
+  };
   const makeups = sortByDate(lessons.filter(isRescheduled)).reverse();
   const weekdays = currentWeekdays(versions, today);
   const ctx = { lessons: data.lessons, studentById: data.studentById, versions: data.versions, today };
@@ -143,25 +167,64 @@ export function StudentDetail() {
             />
             <StatusLegend className="mt-3" />
             <p className="mt-2 text-xs text-slate-500">Số ở góc ô = buổi thứ mấy trong tháng học ({ci.perCycle} buổi = 1 tháng). Buổi vắng vẫn tính, buổi hủy không tính.</p>
-            <ul className="mt-3 divide-y border-t">
-              {monthLessons.map((l) => (
-                <li key={l.id}>
-                  <button className="flex w-full items-center justify-between gap-2 py-2 text-left text-sm" onClick={() => setOpenLesson(l.id)}>
+            <div className="mt-4 flex items-center justify-between gap-2 border-t pt-3">
+              <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => goCycle(-1)} disabled={!shown || shown.cycle <= 1} aria-label="Tháng học trước">
+                <ChevronLeft />
+              </Button>
+              <div className="min-w-0 text-center">
+                <div className="text-sm font-semibold">
+                  Tháng học {shown?.cycle ?? 1}
+                  {shown && shown === cur && !shown.complete && <span className="ml-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-[11px] font-medium text-sky-700">hiện tại</span>}
+                </div>
+                {shown && (
+                  <div className="text-xs text-slate-500">
+                    {formatDate(shown.from).slice(0, 5)} – {shownEnd?.date ? formatDate(shownEnd.date).slice(0, 5) : '?'}
+                    {shownEnd?.projected ? ' (dự kiến)' : ''} · {shown.done}/{ci.perCycle} đã học
+                  </div>
+                )}
+              </div>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => goCycle(1)}
+                disabled={!shown || !ci.cycles.some((c) => c.cycle === shown.cycle + 1)}
+                aria-label="Tháng học sau"
+              >
+                <ChevronRight />
+              </Button>
+            </div>
+            <ul className="mt-2 divide-y">
+              {shownRows.map((r) =>
+                r.kind === 'projected' ? (
+                  <li key={'p' + r.date} className="flex items-center justify-between gap-2 py-2 text-sm text-slate-400">
                     <span>
-                      {formatDate(l.actual_date)}
-                      {ci.positions.get(l.id) && (
-                        <span className="ml-2 text-xs text-sky-700">
-                          Buổi {ci.positions.get(l.id)!.index}/{ci.perCycle} · TH{ci.positions.get(l.id)!.cycle}
-                        </span>
-                      )}
-                      {isRescheduled(l) && <span className="ml-2 text-xs text-orange-600">(bù cho {formatDate(l.original_date)})</span>}
-                      {l.note && <span className="block max-w-[14rem] truncate text-xs text-slate-500">{l.note}</span>}
+                      <span className="mr-2 inline-block w-11 text-xs font-semibold">Buổi {r.index}</span>
+                      {formatDate(r.date)}
                     </span>
-                    <LessonStatusBadge lesson={l} />
-                  </button>
-                </li>
-              ))}
-              {monthLessons.length === 0 && <li className="py-3 text-center text-sm text-slate-500">Không có buổi học trong tháng này.</li>}
+                    <span className="text-xs">dự kiến</span>
+                  </li>
+                ) : (
+                  <li key={r.lesson.id}>
+                    <button
+                      className={cn('flex w-full items-center justify-between gap-2 py-2 text-left text-sm', r.lesson.status === 'cancelled' && 'opacity-60')}
+                      onClick={() => setOpenLesson(r.lesson.id)}
+                    >
+                      <span className="min-w-0">
+                        <span className="mr-2 inline-block w-11 text-xs font-semibold text-sky-700">
+                          {ci.positions.get(r.lesson.id) ? `Buổi ${ci.positions.get(r.lesson.id)!.index}` : '—'}
+                        </span>
+                        {formatDate(r.lesson.actual_date)}
+                        {isRescheduled(r.lesson) && <span className="ml-2 text-xs text-orange-600">(bù cho {formatDate(r.lesson.original_date)})</span>}
+                        {r.lesson.status === 'cancelled' && <span className="ml-2 text-xs text-slate-500">(hủy, không tính)</span>}
+                        {r.lesson.note && <span className="block max-w-[15rem] truncate pl-[3.25rem] text-xs text-slate-500">{r.lesson.note}</span>}
+                      </span>
+                      <LessonStatusBadge lesson={r.lesson} />
+                    </button>
+                  </li>
+                ),
+              )}
+              {shownRows.length === 0 && <li className="py-3 text-center text-sm text-slate-500">Chưa có buổi học.</li>}
             </ul>
           </CardContent>
         </Card>
@@ -180,7 +243,11 @@ export function StudentDetail() {
                     const end = cycleEnd(c, ci);
                     const isCur = c === cur && !c.complete;
                     return (
-                      <li key={c.cycle} className={cn('rounded-lg border p-2.5 text-sm', isCur && 'border-sky-300 bg-sky-50/60')}>
+                      <li
+                        key={c.cycle}
+                        className={cn('rounded-lg border p-2.5 text-sm', isCur && 'border-sky-300 bg-sky-50/60', shown?.cycle === c.cycle && 'ring-2 ring-sky-400')}
+                        onClick={() => setListCycle(c.cycle)}
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold">Tháng học {c.cycle}</span>
                           {c.complete ? (
